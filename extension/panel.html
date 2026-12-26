@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FixList</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header class="top">
+  <img src="icons/48.png" width="24" height="24" alt="">
+  <div class="where"><strong>FixList</strong><span id="url"></span></div>
+  <button id="rescan" type="button" hidden>Scan again</button>
+  <button id="keep" type="button" title="Move FixList to the side of the window" hidden>Keep open</button>
+</header>
+<div id="notice" class="notice" role="status" hidden></div>
+<main id="empty" class="empty">
+  <h1 id="empty-title">Ready to check a page</h1>
+  <p id="empty-text">Open a web page and click the FixList icon in the Chrome toolbar.</p>
+</main>
+<div id="app" hidden>
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="t-summary" aria-controls="p-summary" aria-selected="true" type="button">Summary</button>
+    <button role="tab" id="t-snippet" aria-controls="p-snippet" aria-selected="false" tabindex="-1" type="button">Snippet</button>
+    <button role="tab" id="t-content" aria-controls="p-content" aria-selected="false" tabindex="-1" type="button">Content</button>
+    <button role="tab" id="t-links" aria-controls="p-links" aria-selected="false" tabindex="-1" type="button">Links &amp; Tech</button>
+    <button role="tab" id="t-report" aria-controls="p-report" aria-selected="false" tabindex="-1" type="button">Report</button>
+  </div>
+
+  <main id="p-summary" role="tabpanel" aria-labelledby="t-summary">
+    <section class="scorebox">
+      <div class="score"><span id="score"></span><small>out of 100</small></div>
+      <div id="index-answer" class="index-answer"></div>
+    </section>
+    <section id="details" aria-label="Page details"></section>
+    <form id="kw-form" class="kw">
+      <label for="keyword">Target keyword</label>
+      <div class="row"><input id="keyword" type="text" autocomplete="off" placeholder="e.g. kitchen remodeling"><button type="submit">Check</button></div>
+      <ul id="kw-places" class="places"></ul>
+    </form>
+    <section><h2 id="fix-title">Fix these first</h2><ol id="fixes" class="fixes"></ol></section>
+    <section id="all"></section>
+    <button id="copy-results" type="button" class="wide">Copy results as text</button>
+    <p class="fine">The score is a FixList guide, not a Google score.</p>
+  </main>
+
+  <main id="p-snippet" role="tabpanel" aria-labelledby="t-snippet" hidden>
+    <div class="seg" role="group" aria-label="Preview size">
+      <button type="button" id="pv-desktop" aria-pressed="true">Desktop</button><button type="button" id="pv-mobile" aria-pressed="false">Mobile</button>
+    </div>
+    <div id="preview" class="preview"><div class="pv-url" id="pv-url"></div><div class="pv-title" id="pv-title"></div><div class="pv-desc" id="pv-desc"></div></div>
+    <p class="fine">Approximate preview. Google may show different text.</p>
+    <div class="field"><label for="new-title">Title</label><textarea id="new-title" rows="2"></textarea><div class="meter" id="title-meter"></div></div>
+    <div class="field"><label for="new-desc">Description</label><textarea id="new-desc" rows="5"></textarea><div class="meter" id="desc-meter"></div></div>
+    <div class="buttons"><button type="button" id="copy-title">Copy title</button><button type="button" id="copy-desc">Copy description</button><button type="button" id="copy-html">Copy both as HTML</button><button type="button" id="reset" class="plain">Undo my changes</button></div>
+    <p class="fine">This does not change the live website. Copy the text into your site or SEO plugin.</p>
+  </main>
+
+  <main id="p-content" role="tabpanel" aria-labelledby="t-content" hidden></main>
+  <main id="p-links" role="tabpanel" aria-labelledby="t-links" hidden></main>
+
+  <main id="p-report" role="tabpanel" aria-labelledby="t-report" hidden>
+    <h2>Your details</h2>
+    <p class="fine">Saved on this computer for your next report.</p>
+    <div class="field"><label for="r-name">Your name or agency</label><input id="r-name" type="text"></div>
+    <div class="field"><label for="r-site">Your website</label><input id="r-site" type="text" placeholder="example.com"></div>
+    <div class="field"><label for="r-logo">Logo (PNG or JPG, up to 500 KB)</label><input id="r-logo" type="file" accept="image/png,image/jpeg,image/webp"><button id="logo-keep" type="button" hidden>Keep FixList open to add a logo</button><div id="logo-now" class="logo-now" hidden><img id="logo-img" alt="Your logo"><button type="button" id="logo-remove" class="plain">Remove logo</button></div></div>
+    <h2>This report</h2>
+    <div class="field"><label for="r-client">Client name (optional)</label><input id="r-client" type="text"></div>
+    <div class="field"><label for="r-note">Note to the client (optional)</label><textarea id="r-note" rows="3"></textarea></div>
+    <label class="check"><input id="r-credit" type="checkbox" checked> Show "Made with FixList" at the bottom</label>
+    <button type="button" id="open-report" class="wide main">Open report</button>
+    <p class="fine">The report opens in a new tab. Choose "Save as PDF" there.</p>
+  </main>
+</div>
+<footer>Made by <a href="https://fakhrulislamnoori.com/" target="_blank" rel="noopener">Fakhrul Islam Noori</a></footer>
+<div id="toast" role="status"></div>
+<script src="checks.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

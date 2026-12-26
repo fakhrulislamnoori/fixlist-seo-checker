@@ -1,0 +1,60 @@
+// Run with: node --test tests/checks.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const C = require('../extension/checks.js');
+
+const base = () => ({
+  url: 'https://example.com/kitchen-remodeling/', status: 200, title: 'Kitchen Remodeling Services | Example Contractor', titleCount: 1,
+  description: 'x'.repeat(130), descriptionCount: 1, canonicals: ['https://example.com/kitchen-remodeling'], robots: [], xRobots: '',
+  robotsTxt: { status: 200, body: '' }, sitemaps: ['https://example.com/sitemap.xml'], raw: { words: 600, robots: [] }, lang: 'en', viewport: 'width=device-width',
+  hreflang: [], headings: [{ level: 1, text: 'Kitchen Remodeling' }, { level: 2, text: 'Why us' }], links: [
+    { href: 'https://example.com/a', text: 'Bathroom remodeling', kind: 'internal', content: true }, { href: 'https://example.org/', text: 'City office', kind: 'external', content: true }],
+  images: [], schema: { types: ['Service'], errors: [] }, social: { 'og:title': 'a', 'og:description': 'b', 'og:image': 'c' }, wordCount: 600, text: 'kitchen remodeling '.repeat(3), intro: 'We offer kitchen remodeling' });
+const status = (d, id, kw) => C.runChecks(d, kw).checks.find((c) => c.id === id).status;
+
+test('a good page scores 100', () => { const r = C.runChecks(base(), ''); assert.equal(r.score, 100, JSON.stringify(r.top)); assert.equal(r.top.length, 0); });
+test('title limits are 30 to 60', () => {
+  for (const [len, want] of [[0, 'fail'], [29, 'warn'], [30, 'pass'], [60, 'pass'], [61, 'warn']]) assert.equal(status({ ...base(), title: 'x'.repeat(len) }, 'title'), want, 'length ' + len);
+});
+test('description limits are 120 to 155', () => {
+  for (const [len, want] of [[0, 'fail'], [119, 'warn'], [120, 'pass'], [155, 'pass'], [156, 'warn']]) assert.equal(status({ ...base(), description: 'x'.repeat(len) }, 'desc'), want, 'length ' + len);
+});
+test('word count levels', () => { for (const [n, want] of [[299, 'fail'], [300, 'warn'], [499, 'warn'], [500, 'pass']]) assert.equal(status({ ...base(), wordCount: n }, 'words'), want); });
+test('noindex caps the score at 30 and is the first fix', () => {
+  const r = C.runChecks({ ...base(), robots: ['noindex, follow'] }, '');
+  assert.equal(r.score, 30); assert.equal(r.top[0].id, 'index');
+  assert.equal(C.runChecks({ ...base(), robots: ['index, max-snippet:-1'] }, '').index.ok, true);
+});
+test('X-Robots-Tag header', () => {
+  assert.equal(C.headerNoindex('noindex'), true); assert.equal(C.headerNoindex('googlebot: noindex'), true);
+  assert.equal(C.headerNoindex('otherbot: noindex, nofollow'), false); assert.equal(C.headerNoindex('max-snippet:-1, noindex'), true); assert.equal(C.headerNoindex(''), false);
+});
+test('robots.txt rules', () => {
+  const a = (b, p) => C.robotsAllows(b, 'https://example.com' + p).allowed;
+  assert.equal(a('User-agent: *\nDisallow: /private', '/private/x'), false);
+  assert.equal(a('User-agent: *\nDisallow:', '/'), true);
+  assert.equal(a('User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nAllow: /', '/x'), true);
+  assert.equal(a('User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php', '/wp-admin/admin-ajax.php'), true);
+  assert.equal(a('User-agent: *\nDisallow: /*.pdf$', '/a.pdf'), false); assert.equal(a('User-agent: *\nDisallow: /*.pdf$', '/a.pdf?x=1'), true);
+  assert.equal(a('User-agent: bingbot\nUser-agent: *\nCrawl-delay: 5\nDisallow: /a', '/a'), false);
+});
+test('keyword matching', () => {
+  assert.equal(C.matchKeyword('Best Kitchen-Remodeling in town', 'kitchen remodeling'), 'exact');
+  assert.equal(C.matchKeyword('Remodeling your kitchen', 'kitchen remodeling'), 'partial');
+  assert.equal(C.matchKeyword('Kitchens', 'kitchen'), 'none');
+  assert.equal(C.countKeyword('seo seo seo', 'seo'), 3);
+  assert.equal(C.countKeyword("Contractor\u2019s café", "contractor's cafe"), 1);
+  assert.equal(C.matchKeyword('চট্টগ্রামে এসইও সেবা', 'এসইও সেবা'), 'exact');
+});
+test('canonical', () => {
+  assert.equal(status({ ...base(), canonicals: [] }, 'canonical'), 'warn'); assert.equal(status({ ...base(), canonicals: ['https://example.com/other'] }, 'canonical'), 'fail');
+  assert.equal(status({ ...base(), url: base().url + '?utm_source=x' }, 'canonical'), 'pass'); assert.equal(status({ ...base(), url: base().url + '?color=red' }, 'canonical'), 'warn');
+});
+test('keyword checks appear only with a keyword', () => {
+  assert.ok(!C.runChecks(base(), ' ').checks.some((c) => c.id.startsWith('kw-')));
+  assert.equal(status(base(), 'kw-title', 'kitchen remodeling'), 'pass'); assert.equal(status(base(), 'kw-h2', 'kitchen remodeling'), 'fail'); assert.equal(status(base(), 'kw-url', 'kitchen remodeling'), 'pass');
+});
+test('an H1 added by another extension is explained', () => {
+  const c = C.runChecks({ ...base(), headings: [{ level: 1, text: 'Real' }, { level: 1, text: 'Injected', added: true }] }, '').checks.find((x) => x.id === 'h1');
+  assert.equal(c.status, 'warn'); assert.match(c.found, /not in the original HTML: "Injected"/);
+});

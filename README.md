@@ -1,0 +1,39 @@
+# FixList – On-Page SEO Checker
+
+A free Chrome extension that checks the on-page SEO of any page and tells you what to fix first.
+
+- **Summary:** title, description, canonical, headings and other page details, score, whether Google can index the page, keyword check and the top 5 fixes
+- **Snippet:** edit the title and description with a live preview and length counter
+- **Content:** headings, word count, missing alt text, broken and oversized images
+- **Links & Tech:** links, canonical, robots.txt, sitemap, schema, social tags, hreflang and more
+- **Report:** a client report with your own name and logo, ready to save as PDF
+
+No login, no paid plan, no tracking. See [PRIVACY.md](PRIVACY.md).
+
+## Install from this folder
+
+1. Open `chrome://extensions` in Chrome (version 116 or newer).
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and choose the `extension` folder.
+4. Open a web page and click the FixList icon. Click **Keep open** to move FixList to the side panel.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| `activeTab` | Read a page only after you click the icon |
+| `scripting` | Run the check on that page |
+| `sidePanel` | Show the panel |
+| `storage` | Save your report details on your computer |
+
+## Good to know
+
+The score is a guide, not a Google score. The Google preview is approximate.
+
+## For developers
+
+There is no build step. The rules are in `extension/checks.js`. Run the tests with `node --test tests/checks.test.js`.
+
+## Author and license
+
+Made by [Fakhrul Islam Noori](https://fakhrulislamnoori.com/). Released under the [MIT License](LICENSE).
