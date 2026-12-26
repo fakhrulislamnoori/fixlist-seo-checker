@@ -19,6 +19,7 @@ const table = (cls, head, rows) => { const t = h('table', cls, h('thead', '', h(
   page.append(
     h('h1', '', 'On-page SEO report'),
     h('p', 'meta', r.client && h('span', '', 'Prepared for ' + r.client, h('br')), r.url, h('br'), new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), r.keyword && h('span', '', h('br'), 'Target keyword: ' + r.keyword)));
+  if (r.moved) page.append(h('p', 'note warn', 'This page was checked without a full reload, so some tags may belong to the previous page. Reload the page and create the report again.'));
   if (r.note) page.append(h('p', 'note', r.note));
   const n = h('b', r.score >= 80 ? 'pass' : r.score >= 50 ? 'warn' : 'fail', String(r.score), h('small', '', 'out of 100'));
   page.append(h('section', 'score', n, h('div', '', h('strong', !r.index.ok ? 'fail' : r.index.other ? 'warn' : 'pass', !r.index.ok ? 'Google cannot index this page' : r.index.other ? 'Google may index another page instead' : 'Google can index this page'), h('p', '', r.index.ok && r.index.other ? 'The canonical tag points to a different address.' : r.index.reason), h('p', 'found', num(count('fail'), 'problem') + ', ' + num(count('warn'), 'warning') + ', ' + count('pass') + ' passed'))));

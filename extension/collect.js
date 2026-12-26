@@ -151,10 +151,13 @@
     if (h1s.length > original.length) h1s.forEach((x) => { x.added = !original.includes(key(x.text)); });
   }
   const nav = performance.getEntriesByType('navigation')[0];
+  // Some sites change pages without loading them again. Then tags from the previous page can stay behind.
+  const place = (u) => { try { return new URL(u).pathname.replace(/\/+$/, ''); } catch { return ''; } };
+  const moved = !!nav && /^https?:/.test(nav.name) && place(nav.name) !== place(location.href);
   const titles = [...document.querySelectorAll('title')].filter((t) => t.namespaceURI === 'http://www.w3.org/1999/xhtml');
 
   return {
-    url: location.href, status: (nav && nav.responseStatus) || 0, html: /html/i.test(document.contentType),
+    url: location.href, moved, status: (nav && nav.responseStatus) || 0, html: /html/i.test(document.contentType),
     title: clean(document.title), titleCount: titles.length,
     description: metas(document, 'description')[0] || '', descriptionCount: metas(document, 'description').length,
     canonicals: [...document.querySelectorAll('link[rel~="canonical" i]')].map((l) => abs(l.getAttribute('href') || '')).filter(Boolean),

@@ -3,7 +3,7 @@ const C = FixListChecks;
 const ICON = { pass: '✓', warn: '!', fail: '✕', info: 'i' };
 const WORD = { pass: 'Passed', warn: 'Warning', fail: 'Problem', info: 'Note' };
 const POPUP = new URLSearchParams(location.search).get('view') === 'popup';
-let windowId, tabId, data, result, scanNo = 0, mobile = false, brand = {}, bannerFor = '';
+let windowId, tabId, data, result, scanNo = 0, mobile = false, brand = {}, bannerFor = '', reloading = 0;
 
 function h(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -41,7 +41,9 @@ async function scan(id) {
     return;
   }
   const same = data && data.url === got.url;
+  const untouched = same && $('new-title').value === data.title && $('new-desc').value === data.description;
   tabId = id; data = got; bannerFor = '';
+  if (untouched) { $('new-title').value = data.title; $('new-desc').value = data.description; }
   if (!same) {
     const d = (await getDrafts())[data.url];
     if (mine !== scanNo) return;
@@ -50,6 +52,7 @@ async function scan(id) {
   $('url').textContent = data.url.replace(/^https?:\/\//, ''); $('url').title = data.url;
   $('empty').hidden = true; $('app').hidden = false; $('rescan').hidden = false;
   render();
+  if (data.moved) notice('This site changed pages without reloading, so some tags may belong to the previous page.', 'Reload and check', () => { reloading = tabId; notice('Reloading the page…'); chrome.tabs.reload(tabId); });
 }
 
 // ---------- Render ----------
@@ -237,7 +240,7 @@ $('open-report').addEventListener('click', async () => {
   const old = Object.keys(await chrome.storage.session.get(null)).filter((k) => k.startsWith('report_')).sort().slice(0, -4);
   await chrome.storage.session.remove(old);
   await chrome.storage.session.set({ [id]: { brand, client: $('r-client').value.trim(), note: $('r-note').value.trim(), keyword: $('keyword').value.trim(), date: Date.now(),
-    url: data.url, title: data.title, description: data.description, newTitle: $('new-title').value.trim(), newDescription: $('new-desc').value.trim(),
+    url: data.url, moved: data.moved, title: data.title, description: data.description, newTitle: $('new-title').value.trim(), newDescription: $('new-desc').value.trim(),
     facts: { levels: [1, 2, 3, 4, 5, 6].map((n) => data.headings.filter((x) => x.level === n).length), words: data.wordCount, images: data.images.length, links: data.links.filter((l) => ['internal', 'external'].includes(l.kind)).length },
     evidence: evidence(), score: result.score, checks: result.checks, top: result.top, index: result.index } });
   chrome.tabs.create({ url: chrome.runtime.getURL('report.html') + '?id=' + id });
@@ -299,7 +302,10 @@ chrome.tabs.onActivated.addListener((i) => {
   if (!data || i.windowId !== windowId) return;
   if (i.tabId === tabId) { bannerFor = ''; notice(''); } else offer(i.tabId, 'You switched tabs. These results are for the previous page.');
 });
-chrome.tabs.onUpdated.addListener((id, info) => { if (data && id === tabId && info.status === 'complete') offer(id, 'The page was reloaded or changed. These results may be old.'); });
+chrome.tabs.onUpdated.addListener((id, info) => {
+  if (id === reloading && info.status === 'complete') { reloading = 0; scan(id); return; }
+  if (data && id === tabId && info.status === 'complete') offer(id, 'The page was reloaded or changed. These results may be old.');
+});
 if (!POPUP) chrome.runtime.onMessage.addListener((m, from, reply) => { if (m.scanTab && m.inWindow === windowId) { reply(true); scan(m.scanTab); } });
 if (!POPUP) chrome.storage.onChanged.addListener((ch, area) => { const s = ch['scan_' + windowId]; if (area === 'session' && s && s.newValue) scan(s.newValue.tabId); });
 
