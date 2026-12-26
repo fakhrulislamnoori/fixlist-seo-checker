@@ -105,3 +105,4 @@ body.popup #p-links .stats{grid-template-columns:repeat(3,1fr)}
 .counts b{font-size:16px;font-variant-numeric:tabular-nums}
 .quick{font-size:12.5px}
 .quick a{margin-right:14px}
+footer p{margin-bottom:5px}

@@ -203,6 +203,7 @@ $('r-logo').addEventListener('change', () => {
 });
 $('logo-remove').addEventListener('click', () => { brand.logo = ''; $('r-logo').value = ''; showLogo(); saveBrand(); });
 // The exact images and links behind each problem, so a developer can find them.
+const shortUrl = (u) => u.length > 90 ? u.slice(0, 87) + '…' : u;
 function evidence() {
   const name = (i) => i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src;
   const url = (u) => isWeb(u) ? u : '';
@@ -224,8 +225,8 @@ function evidence() {
     group('Images without alt text', img.filter((i) => i.alt === null && !i.decorative).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Broken images', img.filter((i) => i.broken).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Oversized images', img.filter((i) => i.big).map((i) => ({ text: name(i), note: i.w + ' px wide, shown at ' + i.shown + ' px', url: url(i.src) }))),
-    group('Empty links', L.filter(noText).map((l) => ({ text: l.text || '(no text)', note: [l.kind === 'empty' ? 'Address: ' + l.href : l.href, l.hint && 'Find it: ' + l.hint].filter(Boolean).join(', ') }))),
-    group('Links with weak text', L.filter((l) => ['internal', 'external'].includes(l.kind) && C.WEAK.has(C.norm(l.text))).map((l) => ({ text: l.text, note: l.href, url: url(l.href) }))),
+    group('Empty links', L.filter(noText).map((l) => ({ text: l.text || '(no text)', note: [l.kind === 'empty' ? 'Address: ' + shortUrl(l.href) : shortUrl(l.href), l.hint && 'Find it: ' + l.hint].filter(Boolean).join(', ') }))),
+    group('Links with weak text', L.filter((l) => ['internal', 'external'].includes(l.kind) && C.WEAK.has(C.norm(l.text))).map((l) => ({ text: l.text, note: shortUrl(l.href), url: url(l.href) }))),
     group('Schema errors', data.schema.errors.map((e) => ({ text: e, note: '' })))
   ].filter((g) => g.items.length);
 }

@@ -2,11 +2,11 @@
 
 Last updated: 26 December 2026
 
-FixList does not collect, sell or share any data. It has no server, no account, no tracking and no ads.
+FixList checks web pages inside your own browser. It does not send your data to the developer or anyone else, and it does not sell or share data. It has no server, no account, no tracking and no ads.
 
 ## What FixList reads
 
-When you click the FixList icon, it reads the page in your current tab to run the SEO checks. The check runs in your own browser. To complete it, FixList asks that same website for the page, its robots.txt and its sitemap address. Nothing is sent to the developer.
+When you click the FixList icon, it reads the page in your current tab: its address, text, headings, links, images and SEO tags. It uses this only to run the SEO checks and show you the results. The check runs in your own browser. To complete it, FixList asks that same website for the page, its robots.txt and its sitemap address. Nothing is sent to the developer.
 
 ## What is saved
 
@@ -14,6 +14,10 @@ When you click the FixList icon, it reads the page in your current tab to run th
 - What you type (keyword, title, description, client name and note) and recent results used to open a report are kept only until you close Chrome.
 
 Remove the extension to delete everything.
+
+## Limited use
+
+FixList's use of information follows the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/), including the Limited Use requirements. Page content is used only to show you the SEO results. It is never sold, used for ads, used for lending decisions, or read by people.
 
 ## Google's tools
 

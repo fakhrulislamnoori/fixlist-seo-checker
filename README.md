@@ -8,7 +8,11 @@ A free Chrome extension that checks the on-page SEO of any page and tells you wh
 - **Links & Tech:** links, canonical, robots.txt, sitemap, schema, social tags, hreflang and more
 - **Report:** a client report with your own name and logo, ready to save as PDF
 
-No login, no paid plan, no tracking. See [PRIVACY.md](PRIVACY.md).
+No login, no paid plan, no tracking. Checks run in your browser. See [PRIVACY.md](PRIVACY.md).
+
+![FixList showing the page details](store/screenshot-1.png)
+
+![FixList showing the top 5 fixes](store/screenshot-2.png)
 
 ## Install from this folder
 
