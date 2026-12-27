@@ -46,6 +46,12 @@ test('word count is a hint: a very low count ranks below a short title, and a mi
   assert.equal(r.top[0].id, 'title');
   assert.ok(r.top.findIndex((c) => c.id === 'words') > 0);
 });
+test('the Google check searches for this exact page', () => {
+  const q = (u) => new URL(C.googleCheckUrl(u)).searchParams.get('q');
+  assert.equal(q('https://example.com/kitchen/?utm_source=x#top'), 'site:example.com/kitchen/');
+  assert.equal(q('https://example.com/p?id=5&a=b'), 'site:example.com/p?id=5&a=b');
+  assert.equal(q('https://example.com/'), 'site:example.com/');
+});
 test('keyword matching', () => {
   assert.equal(C.matchKeyword('Best Kitchen-Remodeling in town', 'kitchen remodeling'), 'exact');
   assert.equal(C.matchKeyword('Remodeling your kitchen', 'kitchen remodeling'), 'partial');

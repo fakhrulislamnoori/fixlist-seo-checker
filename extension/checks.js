@@ -73,6 +73,12 @@
     } catch { return { base: u, query: '' }; }
   }
 
+  // Opens a Google search for this address, so the user can see if the page is indexed.
+  function googleCheckUrl(u) {
+    const x = new URL(u);
+    return 'https://www.google.com/search?q=' + encodeURIComponent('site:' + x.host + x.pathname + tidyUrl(u).query);
+  }
+
   function indexing(d) {
     if (d.status >= 400) return { ok: false, reason: 'The page returns error code ' + d.status + '.', fix: 'Make the page load normally (code 200), or redirect it to a page that works.' };
     if (hasNoindex(d.robots)) return { ok: false, reason: 'A robots tag on the page says "noindex".', fix: 'If this page should appear in Google, remove "noindex" from the robots meta tag. In WordPress, check your SEO plugin and Settings > Reading.' };
@@ -82,7 +88,7 @@
       const r = robotsAllows(d.robotsTxt.body, d.url);
       if (!r.allowed) return { ok: false, reason: 'robots.txt blocks Google from this page (' + r.rule + ').', fix: 'Edit robots.txt and remove or change the rule "' + r.rule + '" if this page should appear in Google.' };
     }
-    return { ok: true, reason: 'Nothing on this page stops Google from indexing it.' };
+    return { ok: true, reason: 'No noindex tag or robots.txt block was found.' };
   }
 
   function runChecks(d, keyword) {
@@ -226,6 +232,6 @@
     return { score, checks: out, top, index: idx };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, matchKeyword, robotsAllows, headerNoindex, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
 })(typeof self !== 'undefined' ? self : this);

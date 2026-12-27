@@ -69,7 +69,8 @@ function renderSummary() {
   const s = result.score;
   $('score').textContent = s; $('score').className = s >= 80 ? 'pass' : s >= 50 ? 'warn' : 'fail';
   const ok = result.index.ok, other = ok && result.index.other;
-  $('index-answer').replaceChildren(h('strong', { class: !ok ? 'fail' : other ? 'warn' : 'pass' }, !ok ? 'Google cannot index this page' : other ? 'Google may index another page instead' : 'Google can index this page'), h('p', {}, other ? 'The canonical tag points to a different address.' : result.index.reason));
+  $('index-answer').replaceChildren(h('strong', { class: !ok ? 'fail' : other ? 'warn' : 'pass' }, !ok ? 'Google cannot index this page' : other ? 'Google may index another page instead' : 'Nothing blocks Google from indexing this page'), h('p', {}, other ? 'The canonical tag points to a different address.' : result.index.reason),
+    h('p', { class: 'google' }, 'Is it indexed? ', link(C.googleCheckUrl(data.url), 'Check in Google'), ' and look for this exact address. For a sure answer, use URL Inspection in Search Console.'));
   renderDetails();
   const kw = result.checks.filter((c) => c.id.startsWith('kw-'));
   $('kw-places').replaceChildren(...kw.map((c) => h('li', { title: c.found }, icon(c.status), ' ', c.id === 'kw-count' ? c.found.replace(/ in the main content.*/, '') : c.name.replace(/^Keyword in (an )?/, '').replace(/^./, (x) => x.toUpperCase()))));
