@@ -2,6 +2,8 @@ const WORD = { pass: 'Passed', warn: 'Warning', fail: 'Problem', info: 'Note' };
 function h(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.flat().filter(Boolean)); return e; }
 const table = (cls, head, rows) => { const t = h('table', cls, h('thead', '', h('tr', '', head.map((x) => h('th', '', x)))), h('tbody', '', rows)); return t; };
 
+// The client does not have FixList, so leave out hints about its tabs.
+const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
 (async () => {
   const id = new URLSearchParams(location.search).get('id');
   const r = id && (await chrome.storage.session.get(id))[id];
@@ -30,7 +32,7 @@ const table = (cls, head, rows) => { const t = h('table', cls, h('thead', '', h(
     fact('Description', r.description ? h('span', '', r.description, h('span', 'found', chars(r.description))) : 'Missing'),
     fact('Headings', r.facts.levels.map((x, i) => 'H' + (i + 1) + ': ' + x).join('    ')),
     fact('Content', num(r.facts.words, 'word') + ', ' + num(r.facts.images, 'image') + ', ' + num(r.facts.links, 'link')))));
-  if (r.top.length) page.append(h('h2', '', 'Fix these first'), h('ol', '', r.top.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', c.found), h('p', '', c.fix))))));
+  if (r.top.length) page.append(h('h2', '', 'Fix these first'), h('ol', '', r.top.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', c.found), h('p', '', forClient(c.fix)))))));
   const rows = [['Title', r.title, r.newTitle], ['Description', r.description, r.newDescription]].filter(([, a, z]) => z && a !== z);
   if (rows.length) page.append(h('h2', '', 'Suggested search snippet'), table('snip', ['', 'Current', 'Suggested'], rows.map(([k, a, z]) => h('tr', '', h('td', '', k), h('td', '', a || 'None'), h('td', '', z)))));
   if (r.evidence.length) {
@@ -40,7 +42,7 @@ const table = (cls, head, rows) => { const t = h('table', cls, h('thead', '', h(
       return h('li', '', name, x.times > 1 && ' × ' + x.times, x.note && h('span', 'found', x.note));
     })), g.more ? h('p', 'found more', 'And ' + g.more + ' more. Open FixList on the page to see them all.') : ''));
   }
-  ['Snippet', 'Content', 'Keyword', 'Links', 'Technical'].forEach((area) => {
+  ['Snippet', 'Content', 'Images', 'Keyword', 'Links', 'Technical'].forEach((area) => {
     const list = r.checks.filter((c) => c.area === area);
     if (list.length) page.append(h('h2', '', { Snippet: 'Title and description', Technical: 'Technical SEO' }[area] || area), table('', ['Result', 'Check', 'What we found'], list.map((c) => h('tr', '', h('td', c.status, WORD[c.status]), h('td', '', c.name), h('td', '', c.found)))));
   });

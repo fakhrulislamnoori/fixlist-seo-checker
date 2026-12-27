@@ -58,7 +58,7 @@ async function scan(id) {
 // ---------- Render ----------
 function render() {
   result = C.runChecks(data, $('keyword').value);
-  renderSummary(); renderSnippet(); renderContent(); renderLinks();
+  renderSummary(); renderSnippet(); renderContent(); renderImages(); renderLinks();
 }
 function item(c) {
   return h('div', { class: 'item' }, icon(c.status), h('div', {}, h('b', {}, c.name), h('p', { class: 'found' }, c.found), ['warn', 'fail'].includes(c.status) && h('p', {}, c.fix)));
@@ -143,9 +143,14 @@ function long(list, make, max = 100) {
 }
 const isWeb = (u) => /^https?:/i.test(u);
 const link = (u, text) => isWeb(u) ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, text || u) : h('span', {}, text || u);
-function thumb(i) {
-  const name = i.src.startsWith('data:') ? 'Embedded image' : (i.src.split(/[?#]/)[0].split('/').pop() || i.src);
-  return h('li', {}, link(i.src, name), h('span', { class: 'sub' }, (i.w ? i.w + ' × ' + i.h + ' px' : 'Size unknown') + (i.shown ? ', shown ' + i.shown + ' px wide' : '')));
+const imageIssue = (i) => [i.alt === null && !i.decorative && 'No alt text', i.broken && 'Broken', i.big && 'Oversized'].filter(Boolean).join(', ');
+function imageRow(i) {
+  const name = i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src;
+  const noAlt = i.alt === null && !i.decorative, bad = [i.broken && 'Broken', i.big && 'Oversized'].filter(Boolean).join(', ');
+  return h('li', {}, link(i.src, name),
+    h('span', { class: noAlt ? 'alt warn' : 'alt' }, i.alt ? 'Alt: ' + i.alt : i.alt === null ? noAlt ? 'No alt text' : 'No alt text, marked as decoration' : 'Alt is empty'),
+    h('span', { class: 'sub' }, (i.w ? i.w + ' × ' + i.h + ' px' : 'Size unknown') + (i.shown ? ', shown ' + i.shown + ' px wide' : '')),
+    bad && h('span', { class: 'sub warn' }, bad));
 }
 function download(name, rows) {
   const a = h('a', { href: URL.createObjectURL(new Blob([C.toCsv(rows)], { type: 'text/csv' })), download: name + '-' + new URL(data.url).hostname.replace(/^www\./, '') + '.csv' });
@@ -165,7 +170,7 @@ function linksCsv() {
 }
 function imagesCsv() {
   download('images', [['Image', 'Alt text', 'Width', 'Height', 'Shown width', 'Problem'],
-    ...data.images.map((i) => [i.src.startsWith('data:') ? 'Embedded image' : i.src, i.alt || '', i.w || '', i.h || '', i.shown || '', [i.alt === null && !i.decorative && 'No alt text', i.broken && 'Broken', i.big && 'Oversized'].filter(Boolean).join(', ')])]);
+    ...data.images.map((i) => [i.src.startsWith('data:') ? 'Embedded image' : i.src, i.alt || '', i.w || '', i.h || '', i.shown || '', imageIssue(i)])]);
 }
 function phrases() {
   const table = (size, name) => {
@@ -175,7 +180,6 @@ function phrases() {
   return h('div', { class: 'two' }, table(2, 'Two words'), table(3, 'Three words'));
 }
 function renderContent() {
-  const noAlt = data.images.filter((i) => i.alt === null && !i.decorative), broken = data.images.filter((i) => i.broken), big = data.images.filter((i) => i.big);
   let prev = 0;
   const heads = data.headings.map((x, n) => {
     const bad = !x.text ? 'Empty heading' : prev && x.level > prev + 1 ? 'Skips from H' + prev + ' to H' + x.level : x.level === 1 && data.headings.slice(0, n).some((y) => y.level === 1) ? 'More than one H1' : '';
@@ -185,14 +189,23 @@ function renderContent() {
     return li;
   });
   $('p-content').replaceChildren(
-    stats([[data.wordCount, 'main words'], [data.headings.length, 'headings'], [data.images.length, 'images'], [noAlt.length, 'missing alt', noAlt.length ? 'warn' : 'pass'], [broken.length, 'broken images', broken.length ? 'fail' : 'pass'], [big.length, 'oversized', big.length ? 'warn' : 'pass']]),
-    h('p', { class: 'fine' }, 'The whole page has ' + data.pageWords + ' words, with the menu, footer and widgets. Many tools show that number. FixList uses the main content.'),
+    stats([[data.wordCount, 'main words'], [data.pageWords, 'whole page'], [data.headings.length, 'headings']]),
+    h('p', { class: 'fine' }, 'The whole page includes the menu, footer and widgets, and many tools show that number. FixList uses the main words.'),
     fold('Headings (' + data.headings.length + ')', true, heads.length ? h('ul', { class: 'list' }, heads) : h('p', {}, 'No headings were found.')),
-    fold('Most used phrases', false, phrases()),
-    fold('Images without alt text (' + noAlt.length + ')', noAlt.length > 0 && noAlt.length < 15, noAlt.length ? long(noAlt, thumb) : h('p', {}, 'None. Every image has an alt attribute.')),
-    fold('Broken images (' + broken.length + ')', broken.length > 0, broken.length ? long(broken, thumb) : h('p', {}, 'None found.')),
-    fold('Oversized images (' + big.length + ')', false, big.length ? long(big, thumb) : h('p', {}, 'None found.')),
-    data.images.length ? csvButton('Download images (CSV)', imagesCsv) : '');
+    fold('Most used phrases', true, phrases()));
+}
+function renderImages() {
+  const I = data.images, noAlt = I.filter((i) => i.alt === null && !i.decorative), empty = I.filter((i) => i.alt !== null && !i.alt.trim()), broken = I.filter((i) => i.broken), big = I.filter((i) => i.big);
+  if (!I.length) return $('p-images').replaceChildren(h('p', {}, 'No images were found on this page.'));
+  const list = (name, items, none, open) => fold(name + ' (' + items.length + ')', open && items.length > 0 && items.length < 15, items.length ? long(items, imageRow, 200) : h('p', {}, none));
+  $('p-images').replaceChildren(
+    stats([[I.length, 'images'], [noAlt.length, 'missing alt', noAlt.length ? 'warn' : 'pass'], [empty.length, 'empty alt'], [broken.length, 'broken', broken.length ? 'fail' : 'pass'], [big.length, 'oversized', big.length ? 'warn' : 'pass']]),
+    list('Missing alt text', noAlt, 'None. Every image has an alt attribute.', true),
+    fold('Empty alt text (' + empty.length + ')', false, h('p', { class: 'fine' }, 'Empty alt text is correct for decoration. Images that show something useful need a description.'), empty.length ? long(empty, imageRow, 200) : h('p', {}, 'None found.')),
+    list('Broken images', broken, 'None found.', true),
+    list('Oversized images', big, 'None found.', true),
+    list('All images', I, '', false),
+    csvButton('Download images (CSV)', imagesCsv));
 }
 function renderLinks() {
   const L = data.links, kind = (k) => L.filter((l) => l.kind === k);

@@ -165,8 +165,8 @@
     add('internal', 'Links', 'Internal links', 'medium', inContent ? 'pass' : 'fail', inContent ? n(inContent, 'internal link') + ' in the main content.' : 'The main content has no internal links.', 'Link to 2–3 related pages on your site from the text, using words that describe each page.');
 
     const needAlt = d.images.filter((i) => !i.decorative), noAlt = needAlt.filter((i) => i.alt === null);
-    if (!d.images.length) add('alt', 'Content', 'Image alt text', 'medium', 'info', 'No images were found.');
-    else add('alt', 'Content', 'Image alt text', 'medium', !noAlt.length ? 'pass' : noAlt.length > needAlt.length / 2 ? 'fail' : 'warn', noAlt.length ? noAlt.length + ' of ' + n(d.images.length, 'image') + ' have no alt text.' : (d.images.length === 1 ? 'The image has' : 'All ' + d.images.length + ' images have') + ' an alt attribute.', 'Describe each image in a few words. Use alt="" only for decoration. The Content tab lists them.');
+    if (!d.images.length) add('alt', 'Images', 'Image alt text', 'medium', 'info', 'No images were found.');
+    else add('alt', 'Images', 'Image alt text', 'medium', !noAlt.length ? 'pass' : noAlt.length > needAlt.length / 2 ? 'fail' : 'warn', noAlt.length ? noAlt.length + ' of ' + n(d.images.length, 'image') + ' have no alt text.' : (d.images.length === 1 ? 'The image has' : 'All ' + d.images.length + ' images have') + ' an alt attribute.', 'Describe each image in a few words. Use alt="" only for decoration. The Images tab lists them.');
 
     const secure = /^https:/i.test(d.url);
     add('https', 'Technical', 'HTTPS', 'medium', secure ? 'pass' : 'fail', secure ? 'The page uses a secure connection.' : 'The page is not secure (HTTP).', 'Turn on an SSL certificate with your host and redirect HTTP to HTTPS.');
@@ -179,7 +179,7 @@
       add('js', 'Technical', 'Content without JavaScript', 'medium', late ? 'warn' : 'pass', late ? 'Only about ' + d.raw.words + ' of ' + wc + ' words are in the original HTML.' : 'The main text is in the original HTML.', 'Ask your developer for server-side rendering, so search engines see the text without running JavaScript.');
     }
     const broken = d.images.filter((i) => i.broken).length;
-    if (d.images.length) add('broken', 'Content', 'Broken images', 'medium', broken ? 'fail' : 'pass', broken ? n(broken, 'image') + ' did not load.' : 'No broken images were found.', 'Replace the file or correct the image address. An ad blocker can also cause this. The Content tab lists them.');
+    if (d.images.length) add('broken', 'Images', 'Broken images', 'medium', broken ? 'fail' : 'pass', broken ? n(broken, 'image') + ' did not load.' : 'No broken images were found.', 'Replace the file or correct the image address. An ad blocker can also cause this. The Images tab lists them.');
 
     // Low
     let prev = 0;
@@ -203,7 +203,7 @@
     add('social', 'Technical', 'Social sharing tags', 'low', miss.length ? 'warn' : 'pass', miss.length ? 'Missing Open Graph: ' + miss.join(', ') + '.' : 'Title, description and image are set.', 'Add the missing Open Graph tags so shared links look good. Most SEO plugins have a Social tab.');
 
     const big = d.images.filter((i) => i.big).length;
-    if (d.images.length) add('big', 'Content', 'Oversized images', 'low', big ? 'warn' : 'pass', big ? n(big, 'image') + ' much larger than shown.' : 'Images are close to the size shown.', 'Resize the images to about the size they appear, then compress them or use WebP.');
+    if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', big ? n(big, 'image') + ' much larger than shown.' : 'Images are close to the size shown.', 'Resize the images to about the size they appear, then compress them or use WebP.');
 
     add('sitemap', 'Technical', 'Sitemap', 'low', d.sitemaps.length ? 'pass' : 'warn', d.sitemaps.length ? 'A sitemap was found.' : 'No sitemap was found in robots.txt or at the usual address.', 'Create an XML sitemap, add it to robots.txt and submit it in Google Search Console.');
     add('lang', 'Technical', 'Page language', 'low', d.lang ? 'pass' : 'warn', d.lang ? 'Language is set to "' + d.lang + '".' : 'The page language is not set.', 'Add the language to the html tag, for example <html lang="en">.');
