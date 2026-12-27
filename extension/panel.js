@@ -96,13 +96,13 @@ function renderDetails() {
     h('dl', { class: 'facts' },
       row('Title', st('title'), chars(data.title), data.title || 'Missing', ' ', edit()),
       row('Description', st('desc'), chars(data.description), data.description || 'Missing', ' ', edit()),
-      row('URL', '', '', data.url),
+      row('URL', data.status < 400 ? 'pass' : 'fail', data.status && !data.moved ? 'Status ' + data.status : '', data.url),
       row('Indexed?', '', '', h('a', { class: 'btn', href: C.googleCheckUrl(data.url), target: '_blank', rel: 'noopener noreferrer', title: 'Opens a Google search for this page. For a sure answer, use URL Inspection in Search Console.' }, 'Check in Google'), h('p', { class: 'hint' }, 'Look for this exact address in the results.')),
       row('Canonical', '', '', ...mark(canon, own ? 'Points to this page' : data.canonicals.join(', ') || 'Not set')),
       row('Robots tag', '', '', ...mark(result.index.ok ? 'pass' : 'fail', robots || 'Not set, so indexing is allowed')),
       row('Language', '', '', ...mark(st('lang'), data.lang || 'Not set'))),
     h('div', { class: 'counts' }, [1, 2, 3, 4, 5, 6].map((n) => count(level(n), 'H' + n, n === 1 ? st('h1') : '')),
-      count(data.images.length, 'Images'), count(data.links.filter((l) => ['internal', 'external'].includes(l.kind)).length, 'Links'), count(data.wordCount, 'Words', st('words'))),
+      count(data.images.length, 'Images'), count(data.links.filter((l) => ['internal', 'external'].includes(l.kind)).length, 'Links'), count(data.wordCount, 'Main words', st('words'))),
     h('div', { class: 'quick' }, link(origin + '/robots.txt', 'Robots.txt'), data.sitemaps.length ? link(data.sitemaps[0], 'Sitemap') : h('span', { class: 'warn' }, 'No sitemap found')));
 }
 
@@ -147,6 +147,33 @@ function thumb(i) {
   const name = i.src.startsWith('data:') ? 'Embedded image' : (i.src.split(/[?#]/)[0].split('/').pop() || i.src);
   return h('li', {}, link(i.src, name), h('span', { class: 'sub' }, (i.w ? i.w + ' × ' + i.h + ' px' : 'Size unknown') + (i.shown ? ', shown ' + i.shown + ' px wide' : '')));
 }
+function download(name, rows) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([C.toCsv(rows)], { type: 'text/csv' })), download: name + '-' + new URL(data.url).hostname.replace(/^www\./, '') + '.csv' });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast('CSV downloaded');
+}
+const csvButton = (text, run) => h('button', { type: 'button', class: 'csv', onclick: run }, text);
+function linkIssue(l) {
+  if (l.kind === 'empty') return 'No address';
+  if (!l.text && l.kind !== 'other') return 'No text';
+  return l.kind !== 'jump' && l.kind !== 'other' && C.WEAK.has(C.norm(l.text)) ? 'Weak text' : '';
+}
+function linksCsv() {
+  download('links', [['Text', 'Address', 'Type', 'Nofollow', 'In main content', 'Problem'],
+    ...data.links.map((l) => [l.text, l.href, l.kind === 'other' ? 'phone, email or other' : l.kind, l.nofollow ? 'yes' : 'no', l.content ? 'yes' : 'no', linkIssue(l)])]);
+}
+function imagesCsv() {
+  download('images', [['Image', 'Alt text', 'Width', 'Height', 'Shown width', 'Problem'],
+    ...data.images.map((i) => [i.src.startsWith('data:') ? 'Embedded image' : i.src, i.alt || '', i.w || '', i.h || '', i.shown || '', [i.alt === null && !i.decorative && 'No alt text', i.broken && 'Broken', i.big && 'Oversized'].filter(Boolean).join(', ')])]);
+}
+function phrases() {
+  const table = (size, name) => {
+    const list = C.topPhrases(data.text, size);
+    return h('div', {}, h('h3', {}, name), list.length ? h('ul', { class: 'phrases' }, list.map((p) => h('li', {}, h('span', {}, p.phrase), h('b', {}, String(p.count))))) : h('p', { class: 'fine' }, 'No phrase was found more than once.'));
+  };
+  return h('div', { class: 'two' }, table(2, 'Two words'), table(3, 'Three words'));
+}
 function renderContent() {
   const noAlt = data.images.filter((i) => i.alt === null && !i.decorative), broken = data.images.filter((i) => i.broken), big = data.images.filter((i) => i.big);
   let prev = 0;
@@ -158,29 +185,32 @@ function renderContent() {
     return li;
   });
   $('p-content').replaceChildren(
-    stats([[data.wordCount, 'words'], [data.headings.length, 'headings'], [data.images.length, 'images'], [noAlt.length, 'missing alt', noAlt.length ? 'warn' : 'pass'], [broken.length, 'broken images', broken.length ? 'fail' : 'pass'], [big.length, 'oversized', big.length ? 'warn' : 'pass']]),
-    h('p', { class: 'fine' }, 'Words are from the main content, without the menu and footer.'),
+    stats([[data.wordCount, 'main words'], [data.headings.length, 'headings'], [data.images.length, 'images'], [noAlt.length, 'missing alt', noAlt.length ? 'warn' : 'pass'], [broken.length, 'broken images', broken.length ? 'fail' : 'pass'], [big.length, 'oversized', big.length ? 'warn' : 'pass']]),
+    h('p', { class: 'fine' }, 'The whole page has ' + data.pageWords + ' words, with the menu, footer and widgets. Many tools show that number. FixList uses the main content.'),
     fold('Headings (' + data.headings.length + ')', true, heads.length ? h('ul', { class: 'list' }, heads) : h('p', {}, 'No headings were found.')),
+    fold('Most used phrases', false, phrases()),
     fold('Images without alt text (' + noAlt.length + ')', noAlt.length > 0 && noAlt.length < 15, noAlt.length ? long(noAlt, thumb) : h('p', {}, 'None. Every image has an alt attribute.')),
     fold('Broken images (' + broken.length + ')', broken.length > 0, broken.length ? long(broken, thumb) : h('p', {}, 'None found.')),
-    fold('Oversized images (' + big.length + ')', false, big.length ? long(big, thumb) : h('p', {}, 'None found.')));
+    fold('Oversized images (' + big.length + ')', false, big.length ? long(big, thumb) : h('p', {}, 'None found.')),
+    data.images.length ? csvButton('Download images (CSV)', imagesCsv) : '');
 }
 function renderLinks() {
   const L = data.links, kind = (k) => L.filter((l) => l.kind === k);
   const web = L.filter((l) => ['internal', 'external'].includes(l.kind));
   const row = (l) => h('li', {}, l.text ? h('span', {}, l.text) : h('span', { class: 'warn' }, '(no text)'), l.nofollow && h('span', { class: 'sub' }, 'nofollow'), h('span', { class: 'sub' }, link(l.href)));
-  const issues = L.filter((l) => l.kind === 'empty' || (!l.text && l.kind !== 'other') || (l.kind !== 'jump' && l.kind !== 'other' && C.WEAK.has(C.norm(l.text))));
+  const issues = L.filter(linkIssue), unique = new Set(web.map((l) => l.href.split('#')[0])).size;
   const nofollow = web.filter((l) => l.nofollow);
   const tech = ['index', 'canonical', 'https', 'viewport', 'js', 'schema', 'social', 'sitemap', 'lang', 'hreflang'].map((id) => result.checks.find((c) => c.id === id)).filter(Boolean);
   const pair = (k, v) => h('li', {}, h('b', {}, k), h('span', { class: 'sub' }, v || 'Not set'));
   const rt = data.robotsTxt;
   const tests = [['PageSpeed Insights', 'https://pagespeed.web.dev/analysis?url='], ['Rich Results Test', 'https://search.google.com/test/rich-results?url=']];
   $('p-links').replaceChildren(
-    stats([[kind('internal').length, 'internal'], [kind('external').length, 'external'], [nofollow.length, 'nofollow']]),
+    stats([[web.length, 'total'], [unique, 'unique'], [kind('internal').length, 'internal'], [kind('external').length, 'external'], [nofollow.length, 'nofollow'], [issues.length, 'to check', issues.length ? 'warn' : 'pass']]),
     h('h2', {}, 'Links'),
     fold('Needs attention (' + issues.length + ')', issues.length > 0 && issues.length < 15, issues.length ? long(issues, row) : h('p', {}, 'No empty or weak links were found.')),
     fold('Internal links (' + kind('internal').length + ')', false, long(kind('internal'), row)),
     fold('External links (' + kind('external').length + ')', false, long(kind('external'), row)),
+    L.length ? csvButton('Download links (CSV)', linksCsv) : '',
     h('h2', {}, 'Technical'), h('div', {}, tech.map(item)),
     fold('Tag details', false, h('ul', { class: 'list' },
       pair('Canonical', data.canonicals.join(', ')), pair('Robots tag', data.robots.join(', ') || 'Not set, so indexing is allowed'), pair('X-Robots-Tag header', data.xRobots),

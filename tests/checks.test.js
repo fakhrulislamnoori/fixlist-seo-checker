@@ -52,6 +52,15 @@ test('the Google check searches for this exact page', () => {
   assert.equal(q('https://example.com/p?id=5&a=b'), 'site:example.com/p?id=5&a=b');
   assert.equal(q('https://example.com/'), 'site:example.com/');
 });
+test('top phrases stay inside a block, skip filler words and count correctly', () => {
+  const t = 'Kitchen remodeling in Springfield\nCall us today. Kitchen remodeling costs less.\nWe offer kitchen remodeling costs in writing';
+  assert.deepEqual(C.topPhrases(t, 2), [{ phrase: 'kitchen remodeling', count: 3 }, { phrase: 'remodeling costs', count: 2 }]);
+  assert.deepEqual(C.topPhrases(t, 3), [{ phrase: 'kitchen remodeling costs', count: 2 }]);
+  assert.deepEqual(C.topPhrases('new york\ncity\nnew york\ncity', 3), []);
+});
+test('CSV cells are quoted and cannot run as formulas', () => {
+  assert.equal(C.toCsv([['a "b" c', '=1+1', null, 5]]), '\ufeff"a ""b"" c","' + "'" + '=1+1","","5"');
+});
 test('keyword matching', () => {
   assert.equal(C.matchKeyword('Best Kitchen-Remodeling in town', 'kitchen remodeling'), 'exact');
   assert.equal(C.matchKeyword('Remodeling your kitchen', 'kitchen remodeling'), 'partial');

@@ -5,6 +5,8 @@
   const SKIP = '#wpadminbar,script,style,noscript,template,svg,iframe,object,nav,footer,aside,select,textarea,[role=navigation],[role=contentinfo],[aria-hidden=true],#onetrust-consent-sdk,#CybotCookiebotDialog,#cookie-law-info-bar,.cookie-banner,.cookie-notice,[role=tooltip],' +
     // Trustindex adds dates, tooltips and buttons to its reviews only after they scroll into view.
     '.ti-with-tooltip,.ti-verified-tooltip,.ti-read-more';
+  // For the whole-page count, only code and the admin bar are left out.
+  const CODE = '#wpadminbar,script,style,noscript,template,svg,iframe,object';
   const BLOCK = 'p,div,li,h1,h2,h3,h4,h5,h6,td,th,dt,dd,section,article,main,header,blockquote,figcaption,button,label,pre,address,summary,body';
   const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const UNSPACED = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/g;
@@ -15,24 +17,26 @@
     }
     return text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
   }
-  function textOf(root) {
+  // Text with one line per block, so phrases never run from one block into the next.
+  function linesOf(root, skip = SKIP) {
     if (!root) return '';
     let out = '', last = null;
     const doc = root.ownerDocument;
     const walker = doc.createTreeWalker(root, 5, { acceptNode(n) {
       if (n.nodeType === 3) return 1;
-      if (n.matches(SKIP)) return 2;
-      if (n.localName === 'header' && !n.closest('main,article')) return n.querySelector('h1') ? 3 : 2;
+      if (n.matches(skip)) return 2;
+      if (skip === SKIP && n.localName === 'header' && !n.closest('main,article')) return n.querySelector('h1') ? 3 : 2;
       return n.localName === 'br' ? 1 : 3;
     } });
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (n.nodeType === 1) { out += ' '; continue; }
-      const block = n.parentElement && n.parentElement.closest(BLOCK);
-      if (block !== last) { out += ' '; last = block; }
-      out += n.data;
+      if (n.nodeType === 1) { out += '\n'; continue; }
+      const block = n.parentElement && n.parentElement.closest(skip === CODE ? BLOCK + ',a,option' : BLOCK);
+      if (block !== last) { out += '\n'; last = block; }
+      out += n.data.replace(/\s+/g, ' ');
     }
-    return clean(out);
+    return out;
   }
+  const textOf = (root) => clean(linesOf(root));
   function rootOf(doc) {
     const mains = doc.querySelectorAll('main,[role=main]');
     const articles = doc.querySelectorAll('article');
@@ -57,7 +61,8 @@
   }
 
   const root = rootOf(document);
-  const text = textOf(root);
+  const lines = linesOf(root);
+  const text = clean(lines);
   const words = wordsOf(text);
 
   // First 50 words: start at the first real paragraph after the H1.
@@ -168,6 +173,7 @@
     sitemaps: sitemaps.slice(0, 20), raw,
     lang: clean(document.documentElement.lang), viewport: metas(document, 'viewport')[0] || '',
     hreflang: [...document.querySelectorAll('link[rel~="alternate" i][hreflang]')].map((l) => ({ lang: clean(l.getAttribute('hreflang')), href: abs(l.getAttribute('href') || '') })),
-    headings, links, images, schema, social, wordCount: words.length, text: text.slice(0, 400000), intro
+    headings, links, images, schema, social, wordCount: words.length, pageWords: wordsOf(clean(linesOf(document.body, CODE))).length,
+    text: lines.replace(/ *\n[\n ]*/g, '\n').trim().slice(0, 400000), intro
   };
 })();

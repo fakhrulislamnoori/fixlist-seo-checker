@@ -18,6 +18,28 @@
     const hay = (' ' + norm(text) + ' ').replace(/ /g, '  ');
     return hay.split(' ' + k.replace(/ /g, '  ') + ' ').length - 1;
   }
+  const STOP = new Set(('a an the and or but nor so if of to in on at by for from with without into onto over under about as is are was were be been being am do does did has have had can could will would shall should may might must not no yes this that these those there here it its he she they them their his her we us our ours you your yours i my me who whom which what when where why how than then too very also just more most all any each every both some such only own same other out up down off again ' +
+    'im ive youre youll dont cant wont thats lets get').split(' '));
+  // The most used phrases of a set number of words. A phrase cannot start or end with a filler word.
+  function topPhrases(text, size, max = 10) {
+    if (CJK.test(text)) return [];
+    const map = new Map();
+    text.split(/[\n.!?;:,()[\]{}|/•·"“”–—]+|\s-\s/).forEach((part) => {
+      const w = part.toLowerCase().replace(/[‘’']/g, '').split(/\s+/).map((x) => x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')).filter(Boolean);
+      for (let i = 0; i + size <= w.length; i++) {
+        const p = w.slice(i, i + size);
+        if (STOP.has(p[0]) || STOP.has(p[size - 1]) || p.every((x) => !/\p{L}/u.test(x))) continue;
+        const k = p.join(' ');
+        map.set(k, (map.get(k) || 0) + 1);
+      }
+    });
+    return [...map].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, max).map(([phrase, count]) => ({ phrase, count }));
+  }
+  // Page text can start with = or +, which a spreadsheet would run as a formula. The quote mark stops that.
+  function toCsv(rows) {
+    const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    return '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
+  }
   function matchKeyword(text, keyword) {
     if (countKeyword(text, keyword)) return 'exact';
     const have = new Set(norm(text).split(' '));
@@ -232,6 +254,6 @@
     return { score, checks: out, top, index: idx };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
 })(typeof self !== 'undefined' ? self : this);

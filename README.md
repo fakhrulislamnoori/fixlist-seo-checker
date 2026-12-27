@@ -6,8 +6,8 @@ A free Chrome extension that checks the on-page SEO of any page and tells you wh
 
 - **Summary:** title, description, canonical, headings and other page details, score, whether anything blocks Google from indexing the page, a button to check it in Google, keyword check and the top 5 fixes
 - **Snippet:** edit the title and description with a live preview and length counter
-- **Content:** headings, word count, missing alt text, broken and oversized images
-- **Links & Tech:** links, canonical, robots.txt, sitemap, schema, social tags, hreflang and more
+- **Content:** headings, word count for the main content and the whole page, most used two-word and three-word phrases, missing alt text, broken and oversized images
+- **Links & Tech:** links (with a CSV download), canonical, robots.txt, sitemap, schema, social tags, hreflang and more
 - **Report:** a client report with your own name and logo, ready to save as PDF
 
 No login, no paid plan, no tracking. Checks run in your browser. See [PRIVACY.md](PRIVACY.md).
