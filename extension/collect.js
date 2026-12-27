@@ -2,7 +2,9 @@
 (async () => {
   // The WordPress admin bar is only visible to logged-in users, so it is never part of the check.
   const notAdmin = (e) => !e.closest('#wpadminbar');
-  const SKIP = '#wpadminbar,script,style,noscript,template,svg,iframe,object,nav,footer,aside,select,textarea,[role=navigation],[role=contentinfo],[aria-hidden=true],#onetrust-consent-sdk,#CybotCookiebotDialog,#cookie-law-info-bar,.cookie-banner,.cookie-notice';
+  const SKIP = '#wpadminbar,script,style,noscript,template,svg,iframe,object,nav,footer,aside,select,textarea,[role=navigation],[role=contentinfo],[aria-hidden=true],#onetrust-consent-sdk,#CybotCookiebotDialog,#cookie-law-info-bar,.cookie-banner,.cookie-notice,[role=tooltip],' +
+    // Trustindex adds dates, tooltips and buttons to its reviews only after they scroll into view.
+    '.ti-with-tooltip,.ti-verified-tooltip,.ti-read-more';
   const BLOCK = 'p,div,li,h1,h2,h3,h4,h5,h6,td,th,dt,dd,section,article,main,header,blockquote,figcaption,button,label,pre,address,summary,body';
   const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const UNSPACED = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/g;
