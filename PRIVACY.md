@@ -21,7 +21,7 @@ FixList's use of information follows the [Chrome Web Store User Data Policy](htt
 
 ## Google's tools
 
-The Check in Google link and the PageSpeed Insights and Rich Results Test buttons open Google's websites and pass them the address of the page you are checking. This happens only when you click them.
+The Check in Google button and the PageSpeed Insights and Rich Results Test buttons open Google's websites and pass them the address of the page you are checking. This happens only when you click them.
 
 ## Contact
 

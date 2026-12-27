@@ -69,8 +69,7 @@ function renderSummary() {
   const s = result.score;
   $('score').textContent = s; $('score').className = s >= 80 ? 'pass' : s >= 50 ? 'warn' : 'fail';
   const ok = result.index.ok, other = ok && result.index.other;
-  $('index-answer').replaceChildren(h('strong', { class: !ok ? 'fail' : other ? 'warn' : 'pass' }, !ok ? 'Google cannot index this page' : other ? 'Google may index another page instead' : 'Nothing blocks Google from indexing this page'), h('p', {}, other ? 'The canonical tag points to a different address.' : result.index.reason),
-    h('p', { class: 'google' }, 'Is it indexed? ', link(C.googleCheckUrl(data.url), 'Check in Google'), ' and look for this exact address. For a sure answer, use URL Inspection in Search Console.'));
+  $('index-answer').replaceChildren(h('strong', { class: !ok ? 'fail' : other ? 'warn' : 'pass' }, !ok ? 'Google cannot index this page' : other ? 'Google may index another page instead' : 'Nothing blocks Google from indexing this page'), h('p', {}, other ? 'The canonical tag points to a different address.' : result.index.reason));
   renderDetails();
   const kw = result.checks.filter((c) => c.id.startsWith('kw-'));
   $('kw-places').replaceChildren(...kw.map((c) => h('li', { title: c.found }, icon(c.status), ' ', c.id === 'kw-count' ? c.found.replace(/ in the main content.*/, '') : c.name.replace(/^Keyword in (an )?/, '').replace(/^./, (x) => x.toUpperCase()))));
@@ -98,6 +97,7 @@ function renderDetails() {
       row('Title', st('title'), chars(data.title), data.title || 'Missing', ' ', edit()),
       row('Description', st('desc'), chars(data.description), data.description || 'Missing', ' ', edit()),
       row('URL', '', '', data.url),
+      row('Indexed?', '', '', h('a', { class: 'btn', href: C.googleCheckUrl(data.url), target: '_blank', rel: 'noopener noreferrer', title: 'Opens a Google search for this page. For a sure answer, use URL Inspection in Search Console.' }, 'Check in Google'), h('p', { class: 'hint' }, 'Look for this exact address in the results.')),
       row('Canonical', '', '', ...mark(canon, own ? 'Points to this page' : data.canonicals.join(', ') || 'Not set')),
       row('Robots tag', '', '', ...mark(result.index.ok ? 'pass' : 'fail', robots || 'Not set, so indexing is allowed')),
       row('Language', '', '', ...mark(st('lang'), data.lang || 'Not set'))),
