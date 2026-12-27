@@ -2,6 +2,8 @@
 
 A free Chrome extension that checks the on-page SEO of any page and tells you what to fix first.
 
+**[Install FixList from the Chrome Web Store](https://chromewebstore.google.com/detail/pcmcmojnfpbcghjekicjbaobmmajoooi)**
+
 - **Summary:** title, description, canonical, headings and other page details, score, whether Google can index the page, keyword check and the top 5 fixes
 - **Snippet:** edit the title and description with a live preview and length counter
 - **Content:** headings, word count, missing alt text, broken and oversized images
@@ -14,7 +16,9 @@ No login, no paid plan, no tracking. Checks run in your browser. See [PRIVACY.md
 
 ![FixList showing the top 5 fixes](store/screenshot-2.png)
 
-## Install from this folder
+## Install from this folder (for developers)
+
+Most people should use the [Chrome Web Store](https://chromewebstore.google.com/detail/pcmcmojnfpbcghjekicjbaobmmajoooi) instead.
 
 1. Open `chrome://extensions` in Chrome (version 116 or newer).
 2. Turn on **Developer mode**.
