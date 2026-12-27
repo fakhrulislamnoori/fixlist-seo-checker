@@ -129,8 +129,8 @@
     idx.other = canon.length === 1 && tidyUrl(canon[0]).base !== me.base;
 
     const wc = d.wordCount;
-    add('words', 'Content', 'Word count', 'high', wc < LIMITS.wordsFail ? 'fail' : wc < LIMITS.wordsWarn ? 'warn' : 'pass', n(wc, 'word') + ' in the main content.',
-      'Add useful detail, such as answers to common questions, examples, steps or prices. Aim for ' + LIMITS.wordsWarn + ' words or more, but do not add filler.');
+    add('words', 'Content', 'Word count', 'medium', wc < LIMITS.wordsFail ? 'fail' : wc < LIMITS.wordsWarn ? 'warn' : 'pass', n(wc, 'word') + ' in the main content.',
+      'Check that the page is not too thin. Add useful detail, such as answers, examples, steps or prices. This is a hint, not a Google ranking factor.');
 
     // Medium
     const inContent = d.links.filter((l) => l.content && l.kind === 'internal').length;

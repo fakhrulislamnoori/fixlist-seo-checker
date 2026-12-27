@@ -38,6 +38,14 @@ test('robots.txt rules', () => {
   assert.equal(a('User-agent: *\nDisallow: /*.pdf$', '/a.pdf'), false); assert.equal(a('User-agent: *\nDisallow: /*.pdf$', '/a.pdf?x=1'), true);
   assert.equal(a('User-agent: bingbot\nUser-agent: *\nCrawl-delay: 5\nDisallow: /a', '/a'), false);
 });
+test('word count is a hint: a very low count ranks below a short title, and a missing canonical stays high', () => {
+  const r = C.runChecks({ ...base(), wordCount: 120, title: 'Kitchen Remodeling', canonicals: [] });
+  const level = (id) => r.checks.find((c) => c.id === id).level;
+  assert.equal(level('words'), 'medium');
+  assert.equal(level('canonical'), 'high');
+  assert.equal(r.top[0].id, 'title');
+  assert.ok(r.top.findIndex((c) => c.id === 'words') > 0);
+});
 test('keyword matching', () => {
   assert.equal(C.matchKeyword('Best Kitchen-Remodeling in town', 'kitchen remodeling'), 'exact');
   assert.equal(C.matchKeyword('Remodeling your kitchen', 'kitchen remodeling'), 'partial');
