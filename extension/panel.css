@@ -68,6 +68,11 @@ details>div{padding-bottom:10px}
 .meter{font-size:12.5px;margin-top:5px;color:var(--mute)}
 .meter .bar{height:4px;background:var(--line);border-radius:2px;margin-bottom:5px;overflow:hidden}
 .meter .bar i{display:block;height:100%;background:currentColor}
+.under{position:relative;min-height:46px;--side:138px}
+.under .meter{padding-right:var(--side)}
+.under .meter .bar{margin-right:calc(-1*var(--side))}
+.under button{position:absolute;right:0;top:15px;background:var(--mark);border-color:var(--mark);color:#17212b;font-weight:600;font-size:13px;padding:5px 12px}
+.under button:hover{border-color:#17212b}
 .buttons{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats div{background:var(--soft);border-radius:7px;padding:8px 3px}
