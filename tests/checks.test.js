@@ -61,6 +61,13 @@ test('top phrases stay inside a block, skip filler words and count correctly', (
 test('CSV cells are quoted and cannot run as formulas', () => {
   assert.equal(C.toCsv([['a "b" c', '=1+1', null, 5]]), '\ufeff"a ""b"" c","' + "'" + '=1+1","","5"');
 });
+test('a button link is fine with text, but not without it', () => {
+  const link = (kind, text) => ({ href: '#', hint: '', text, kind, nofollow: false, content: false });
+  const run = (...l) => C.runChecks({ ...base(), links: [...base().links, ...l] }).checks.find((c) => c.id === 'anchors');
+  assert.equal(run(link('button', 'Go to top')).status, 'pass');
+  assert.equal(run(link('button', '')).status, 'warn');
+  assert.equal(run(link('empty', 'Our guide')).status, 'warn');
+});
 test('keyword matching', () => {
   assert.equal(C.matchKeyword('Best Kitchen-Remodeling in town', 'kitchen remodeling'), 'exact');
   assert.equal(C.matchKeyword('Remodeling your kitchen', 'kitchen remodeling'), 'partial');

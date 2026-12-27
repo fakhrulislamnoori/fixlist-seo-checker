@@ -86,6 +86,10 @@
 
   const bare = (h) => h.replace(/^www\./, '');
   const here = bare(location.hostname);
+  // Many sites use links without an address as buttons, such as a menu icon, "Go to top" or a language flag.
+  const BUTTON = /menu|toggle|scroll|top\b|close|open|slide|prev|next|tab\b|tabs|accordion|collapse|dropdown|popup|modal|share|print|lang|translat|flag|cart|search|filter|cookie|consent/i;
+  const isButton = (a) => a.matches('[role=button],[role=tab],[role=menuitem],[onclick],[aria-expanded],[aria-controls],[aria-haspopup],[data-toggle],[data-bs-toggle]') ||
+    BUTTON.test(a.id + ' ' + (a.getAttribute('class') || '')) || !root.contains(a) || !!a.closest('nav,footer,[role=navigation]') || !!(a.closest('header') && !a.closest('main,article'));
   const links = [...document.querySelectorAll('a[href]')].filter((a) => a.namespaceURI === 'http://www.w3.org/1999/xhtml' && notAdmin(a)).map((a) => {
     const raw = a.getAttribute('href').trim();
     const href = abs(raw);
@@ -93,7 +97,7 @@
       clean([...a.querySelectorAll('svg title')].map((t) => t.textContent).join(' ')) || clean(a.title) ||
       (a.getAttribute('aria-labelledby') ? 'labelled' : '');
     let kind = 'other';
-    if (raw === '' || raw === '#' || /^javascript:/i.test(raw)) kind = 'empty';
+    if (raw === '' || raw === '#' || /^javascript:/i.test(raw)) kind = isButton(a) ? 'button' : 'empty';
     else if (/^https?:/i.test(href)) {
       const host = bare(new URL(href).hostname);
       kind = host === here || host.endsWith('.' + here) || here.endsWith('.' + host) ? 'internal' : 'external';
@@ -101,8 +105,8 @@
     }
     const rel = (a.getAttribute('rel') || '').toLowerCase();
     // Helps people find a link that has no text or no address.
-    const hint = kind === 'empty' || !label ? (a.id ? '#' + a.id : [...a.classList].slice(0, 2).map((c) => '.' + c).join('')) || clean(a.title) : '';
-    return { href: kind === 'empty' ? raw || '(empty)' : href || raw, hint, text: label.slice(0, 160), kind, nofollow: /\b(nofollow|ugc|sponsored)\b/.test(rel),
+    const hint = kind === 'empty' || kind === 'button' || !label ? (a.id ? '#' + a.id : [...a.classList].slice(0, 2).map((c) => '.' + c).join('')) || clean(a.title) : '';
+    return { href: kind === 'empty' || kind === 'button' ? raw || '(empty)' : href || raw, hint, text: label.slice(0, 160), kind, nofollow: /\b(nofollow|ugc|sponsored)\b/.test(rel),
       content: !!root && root.contains(a) && !a.closest('nav,footer,aside,[role=navigation]') && !(a.closest('header') && !a.closest('main,article')) };
   });
 
@@ -114,7 +118,7 @@
       decorative: ['presentation', 'none'].includes(img.getAttribute('role')) || !!img.closest('[aria-hidden=true]') || !!img.getAttribute('aria-label'),
       w: img.naturalWidth, h: img.naturalHeight, shown: Math.round(box.width),
       broken: !!(img.getAttribute('src') || img.currentSrc) && !svg && img.complete && img.naturalWidth === 0,
-      big: !svg && box.width > 0 && img.naturalWidth >= box.width * 2.5 && img.naturalWidth - box.width >= 400 };
+      big: !svg && box.width > 0 && img.naturalWidth >= box.width * 3 && img.naturalWidth - box.width >= 400 };
   }).filter((i) => i.src && !(i.w === 1 && i.h === 1));
 
   const schema = { types: [], errors: [] };

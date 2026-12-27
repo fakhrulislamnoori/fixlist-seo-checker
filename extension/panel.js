@@ -162,7 +162,7 @@ const csvButton = (text, run) => h('button', { type: 'button', class: 'csv', onc
 function linkIssue(l) {
   if (l.kind === 'empty') return 'No address';
   if (!l.text && l.kind !== 'other') return 'No text';
-  return l.kind !== 'jump' && l.kind !== 'other' && C.WEAK.has(C.norm(l.text)) ? 'Weak text' : '';
+  return ['internal', 'external'].includes(l.kind) && C.WEAK.has(C.norm(l.text)) ? 'Weak text' : '';
 }
 function linksCsv() {
   download('links', [['Text', 'Address', 'Type', 'Nofollow', 'In main content', 'Problem'],
@@ -261,7 +261,7 @@ function evidence() {
     return { title: title + ' (' + list.length + ')', items: all.slice(0, 10), more: Math.max(0, all.length - 10) };
   };
   const img = data.images, L = data.links;
-  const noText = (l) => l.kind === 'empty' || (!l.text && ['internal', 'external', 'jump'].includes(l.kind));
+  const noText = (l) => l.kind === 'empty' || (!l.text && l.kind !== 'other');
   let prev = 0;
   const skips = [];
   data.headings.forEach((x) => { if (prev && x.level > prev + 1) skips.push({ text: x.text || '(empty heading)', note: 'H' + prev + ' to H' + x.level }); prev = x.level; });
