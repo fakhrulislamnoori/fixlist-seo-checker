@@ -67,6 +67,8 @@ test('a button link is fine with text, but not without it', () => {
   assert.equal(run(link('button', 'Go to top')).status, 'pass');
   assert.equal(run(link('button', '')).status, 'warn');
   assert.equal(run(link('empty', 'Our guide')).status, 'warn');
+  assert.match(run(link('empty', 'Our guide')).fix, /real address/);
+  assert.doesNotMatch(run(link('internal', 'Read more')).fix, /real address/);
 });
 test('keyword matching', () => {
   assert.equal(C.matchKeyword('Best Kitchen-Remodeling in town', 'kitchen remodeling'), 'exact');

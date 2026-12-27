@@ -189,7 +189,7 @@
 
     const blank = d.links.filter((l) => l.kind === 'empty' || (!l.text && l.kind !== 'other')).length;
     const weak = d.links.filter((l) => ['internal', 'external'].includes(l.kind) && WEAK.has(norm(l.text))).length;
-    if (d.links.length) add('anchors', 'Links', 'Link text', 'low', blank || weak ? 'warn' : 'pass', blank || weak ? [blank && n(blank, 'empty link'), weak && n(weak, 'link') + ' with weak text such as "read more"'].filter(Boolean).join(' and ') + '.' : 'Links have a target and clear text.', 'Give each link a real address and words that describe the page it opens.');
+    if (d.links.length) add('anchors', 'Links', 'Link text', 'low', blank || weak ? 'warn' : 'pass', blank || weak ? [blank && n(blank, 'empty link'), weak && n(weak, 'link') + ' with weak text such as "read more"'].filter(Boolean).join(' and ') + '.' : 'Links have a target and clear text.', blank ? 'Give each link a real address and words that describe the page it opens.' : 'Use words that describe the page the link opens.');
 
     const ext = d.links.filter((l) => l.kind === 'external').length;
     add('external', 'Links', 'External links', 'low', ext ? 'pass' : 'warn', ext ? n(ext, 'external link') + ' on the page.' : 'The page has no external links.', 'Link to one trusted source, such as an official website, where it helps the reader.');
@@ -203,7 +203,7 @@
     add('social', 'Technical', 'Social sharing tags', 'low', miss.length ? 'warn' : 'pass', miss.length ? 'Missing Open Graph: ' + miss.join(', ') + '.' : 'Title, description and image are set.', 'Add the missing Open Graph tags so shared links look good. Most SEO plugins have a Social tab.');
 
     const big = d.images.filter((i) => i.big).length;
-    if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', big ? n(big, 'image') + ' at least 3 times wider than shown.' : 'Images are close to the size shown.', 'Resize the images to about the size they appear, then compress them or use WebP.');
+    if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', big ? n(big, 'image') + ' at least 3 times wider than shown.' : 'No image is 3 times wider than shown.', 'Resize the images to about the size they appear, then compress them or use WebP.');
 
     add('sitemap', 'Technical', 'Sitemap', 'low', d.sitemaps.length ? 'pass' : 'warn', d.sitemaps.length ? 'A sitemap was found.' : 'No sitemap was found in robots.txt or at the usual address.', 'Create an XML sitemap, add it to robots.txt and submit it in Google Search Console.');
     add('lang', 'Technical', 'Page language', 'low', d.lang ? 'pass' : 'warn', d.lang ? 'Language is set to "' + d.lang + '".' : 'The page language is not set.', 'Add the language to the html tag, for example <html lang="en">.');
