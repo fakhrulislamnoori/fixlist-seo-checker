@@ -40,11 +40,16 @@
     const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
     return '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
   }
+  const SHORT = Object.fromEntries(('nyc:new york city,ny:new york,nj:new jersey,la:los angeles,sf:san francisco,dc:washington,uk:united kingdom,usa:united states,uae:united arab emirates,' +
+    'al:alabama,ak:alaska,az:arizona,ar:arkansas,ca:california,co:colorado,ct:connecticut,de:delaware,fl:florida,ga:georgia,id:idaho,il:illinois,ia:iowa,ks:kansas,ky:kentucky,md:maryland,ma:massachusetts,mi:michigan,mn:minnesota,ms:mississippi,mo:missouri,mt:montana,ne:nebraska,nv:nevada,nh:new hampshire,nm:new mexico,nc:north carolina,nd:north dakota,oh:ohio,pa:pennsylvania,ri:rhode island,sc:south carolina,sd:south dakota,tn:tennessee,tx:texas,ut:utah,vt:vermont,va:virginia,wa:washington,wv:west virginia,wi:wisconsin,wy:wyoming').split(',').map((x) => x.split(':')));
   function matchKeyword(text, keyword) {
     if (countKeyword(text, keyword)) return 'exact';
-    const have = new Set(norm(text).split(' '));
-    const need = norm(keyword).split(' ').filter(Boolean);
-    return need.length > 1 && need.every((w) => have.has(w)) ? 'partial' : 'none';
+    // Not the exact phrase: look for the important words, and accept short forms such as NYC for New York City.
+    const have = new Set(norm(text).split(' ')), all = norm(keyword).split(' ').filter(Boolean);
+    [...have].forEach((w) => { if (SHORT[w]) SHORT[w].split(' ').forEach((x) => have.add(x)); });
+    const need = all.filter((w) => !STOP.has(w));
+    const found = (w) => have.has(w) || (!!SHORT[w] && SHORT[w].split(' ').every((x) => have.has(x)));
+    return all.length > 1 && (need.length ? need : all).every(found) ? 'partial' : 'none';
   }
 
   // robots.txt, following Google's rules: most specific agent, then longest path, and Allow wins a tie.
@@ -225,7 +230,8 @@
     add('social', 'Technical', 'Social sharing tags', 'low', miss.length ? 'warn' : 'pass', miss.length ? 'Missing Open Graph: ' + miss.join(', ') + '.' : 'Title, description and image are set.', 'Add the missing Open Graph tags so shared links look good. Most SEO plugins have a Social tab.');
 
     const big = d.images.filter((i) => i.big).length;
-    if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', big ? n(big, 'image') + ' at least 3 times wider than shown.' : 'No image is 3 times wider than shown.', 'Resize the images to about the size they appear, then compress them or use WebP.');
+    const waiting = d.images.filter((i) => i.waiting).length;
+    if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', (big ? n(big, 'image') + ' at least 3 times wider than shown.' : 'No image is 3 times wider than shown.') + (waiting ? ' ' + n(waiting, 'image') + ' had not loaded, so the size was not checked.' : ''), 'Resize the images to about the size they appear, then compress them or use WebP.');
 
     add('sitemap', 'Technical', 'Sitemap', 'low', d.sitemaps.length ? 'pass' : 'warn', d.sitemaps.length ? 'A sitemap was found.' : 'No sitemap was found in robots.txt or at the usual address.', 'Create an XML sitemap, add it to robots.txt and submit it in Google Search Console.');
     add('lang', 'Technical', 'Page language', 'low', d.lang ? 'pass' : 'warn', d.lang ? 'Language is set to "' + d.lang + '".' : 'The page language is not set.', 'Add the language to the html tag, for example <html lang="en">.');
@@ -245,7 +251,7 @@
       const place = (id, name, level, text, fix) => {
         const m = matchKeyword(text, kw);
         add('kw-' + id, 'Keyword', 'Keyword in ' + name, level, m === 'exact' ? 'pass' : m === 'partial' ? 'warn' : 'fail',
-          m === 'exact' ? 'The exact keyword is there.' : m === 'partial' ? 'The words are there, but not as the exact phrase.' : 'The keyword is not there.', fix);
+          m === 'exact' ? 'The exact keyword is there.' : m === 'partial' ? 'The main words are there, but not as the exact phrase.' : 'The keyword is not there.', fix);
       };
       place('title', 'title', 'high', d.title, 'Put "' + kw + '" in the title, near the start, in a natural way.');
       place('h1', 'H1', 'high', h1Text.map((h) => h.text).join(' | '), 'Use "' + kw + '" in the H1 in a natural way.');
@@ -253,13 +259,13 @@
       place('intro', 'first 50 words', 'medium', d.intro, 'Mention "' + kw + '" in the opening paragraph.');
       const h2 = d.headings.filter((h) => h.level === 2).map((h) => matchKeyword(h.text, kw));
       const h2Status = h2.includes('exact') ? 'pass' : h2.includes('partial') ? 'warn' : 'fail';
-      add('kw-h2', 'Keyword', 'Keyword in an H2', 'medium', h2Status, h2Status === 'pass' ? 'At least one H2 has the exact keyword.' : h2Status === 'warn' ? 'An H2 has the words, but not as the exact phrase.' : 'No H2 has the keyword.', 'Use "' + kw + '" in one H2 where it reads naturally.');
+      add('kw-h2', 'Keyword', 'Keyword in an H2', 'medium', h2Status, h2Status === 'pass' ? 'At least one H2 has the exact keyword.' : h2Status === 'warn' ? 'An H2 has the main words, but not as the exact phrase.' : 'No H2 has the keyword.', 'Use "' + kw + '" in one H2 where it reads naturally.');
       let path = new URL(d.url).pathname;
       try { path = decodeURIComponent(path); } catch { /* keep the encoded path */ }
       if (path === '/') add('kw-url', 'Keyword', 'Keyword in URL', 'low', 'info', 'This is the homepage, so the URL has no keyword.');
       else {
         const inUrl = matchKeyword(path, kw) !== 'none';
-        add('kw-url', 'Keyword', 'Keyword in URL', 'low', inUrl ? 'pass' : 'warn', inUrl ? 'The keyword is in the page address.' : 'The keyword is not in the page address.', 'Use the keyword in the address of new pages. Do not change the URL of a live page only for this. If you must, add a 301 redirect.');
+        add('kw-url', 'Keyword', 'Keyword in URL', 'low', inUrl ? 'pass' : 'info', inUrl ? 'The keyword is in the page address.' : 'The keyword is not in the page address. Do not change a live address only for this.');
       }
       const altHit = d.images.some((i) => countKeyword(i.alt || '', kw));
       if (d.images.length) add('kw-alt', 'Keyword', 'Keyword in alt text', 'low', 'info', altHit ? 'At least one image alt text has the keyword.' : 'No image alt text has the keyword. Use it only if it describes the image.');

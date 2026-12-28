@@ -120,6 +120,8 @@
     const svg = /\.svg(\?|#|$)/i.test(src) || src.startsWith('data:image/svg');
     return { src: src.slice(0, 600), alt: img.getAttribute('alt'),
       decorative: ['presentation', 'none'].includes(img.getAttribute('role')) || !!img.closest('[aria-hidden=true]') || !!img.getAttribute('aria-label'),
+      // Lazy images load only when they come near the screen, so their size is unknown until then.
+      waiting: box.width > 0 && ((img.loading === 'lazy' && !img.complete) || ((!img.src || img.src.startsWith('data:')) && img.matches('[data-src],[data-srcset],[data-lazy-src],[data-lazy-srcset]'))),
       w: img.naturalWidth, h: img.naturalHeight, shown: Math.round(box.width),
       broken: !!(img.getAttribute('src') || img.currentSrc) && !svg && img.complete && img.naturalWidth === 0,
       big: !svg && box.width > 0 && img.naturalWidth >= box.width * 3 && img.naturalWidth - box.width >= 400 };

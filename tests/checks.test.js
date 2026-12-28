@@ -95,6 +95,21 @@ test('report addresses are short and have no tracking parts', () => {
   assert.equal(C.shortUrl('https://example.com/a/?id=5&utm_source=x'), 'example.com/a/?id=5');
   assert.equal(C.shortUrl('(empty)'), '(empty)'); assert.equal(C.shortUrl('https://example.com/' + 'a'.repeat(200)).length, 100);
 });
+test('close keyword matches: filler words and short forms', () => {
+  const m = C.matchKeyword;
+  assert.equal(m('A licensed general contractor serving all of NYC', 'General Contractor In NYC'), 'partial');
+  assert.equal(m('General Contractor In New York City', 'General Contractor In NYC'), 'partial');
+  assert.equal(m('NYC masonry contractor', 'Masonry Contractor In New York City'), 'partial');
+  assert.equal(m('Stucco is an old exterior finish', 'What Is Stucco'), 'partial');
+  assert.equal(m('Roof repair in Austin, Texas', 'roof repair austin tx'), 'partial');
+  assert.equal(m('General construction services in NYC', 'General Contractor In NYC'), 'none');
+  assert.equal(m('We are the best', 'stucco'), 'none'); assert.equal(m('this is what it is', 'what is stucco'), 'none');
+});
+test('a keyword that is not in the URL costs no points, and unloaded images are mentioned', () => {
+  const r = C.runChecks({ ...base(), images: [{ src: 'a.jpg', alt: 'x', waiting: true }] }, 'wood flooring');
+  assert.equal(r.checks.find((c) => c.id === 'kw-url').status, 'info');
+  assert.match(r.checks.find((c) => c.id === 'big').found, /1 image had not loaded/);
+});
 test('keyword matching', () => {
   assert.equal(C.matchKeyword('Best Kitchen-Remodeling in town', 'kitchen remodeling'), 'exact');
   assert.equal(C.matchKeyword('Remodeling your kitchen', 'kitchen remodeling'), 'partial');

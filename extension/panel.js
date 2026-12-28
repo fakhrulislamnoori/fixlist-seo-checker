@@ -192,11 +192,12 @@ function renderContent() {
     fold('Most used phrases', true, phrases()));
 }
 function renderImages() {
-  const I = data.images, noAlt = I.filter((i) => i.alt === null && !i.decorative), empty = I.filter((i) => i.alt !== null && !i.alt.trim()), broken = I.filter((i) => i.broken), big = I.filter((i) => i.big);
+  const I = data.images, noAlt = I.filter((i) => i.alt === null && !i.decorative), empty = I.filter((i) => i.alt !== null && !i.alt.trim()), broken = I.filter((i) => i.broken), big = I.filter((i) => i.big), waiting = I.filter((i) => i.waiting).length;
   if (!I.length) return $('p-images').replaceChildren(h('p', {}, 'No images were found on this page.'));
   const list = (name, items, none, open) => fold(name + ' (' + items.length + ')', open && items.length > 0 && items.length < 15, items.length ? long(items, imageRow, 200) : h('p', {}, none));
   $('p-images').replaceChildren(
     stats([[I.length, 'images'], [noAlt.length, 'missing alt', noAlt.length ? 'warn' : 'pass'], [empty.length, 'empty alt'], [broken.length, 'broken', broken.length ? 'fail' : 'pass'], [big.length, 'oversized', big.length ? 'warn' : 'pass']]),
+    waiting ? h('p', { class: 'fine' }, icon('warn'), ' ' + (waiting === 1 ? '1 image has' : waiting + ' images have') + ' not loaded yet. Scroll down the page to the end, then click Scan again.') : '',
     list('Missing alt text', noAlt, 'None. Every image has an alt attribute.', true),
     fold('Empty alt text (' + empty.length + ')', false, h('p', { class: 'fine' }, 'Empty alt text is correct for decoration. Images that show something useful need a description.'), empty.length ? long(empty, imageRow, 200) : h('p', {}, 'None found.')),
     list('Broken images', broken, 'None found.', true),

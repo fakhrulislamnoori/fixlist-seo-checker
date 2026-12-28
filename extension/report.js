@@ -48,5 +48,38 @@ const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
     if (list.length) page.append(h('h2', '', { Snippet: 'Title and description', Technical: 'Technical SEO' }[area] || area), table('', ['Result', 'Check', 'What we found'], list.map((c) => h('tr', '', h('td', c.status, WORD[c.status]), h('td', '', c.name), h('td', '', c.found)))));
   });
   page.append(h('p', 'fine', 'The score is a guide, not a Google score, and it does not predict rankings.' + (b.credit !== false ? ' Made with FixList.' : '')));
+  await Promise.all([...page.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+  fitPages(page);
 })();
+// Counts the A4 pages, and prints a little smaller when only a few lines would be left on the last one.
+function fitPages(page) {
+  const PAGE = (297 - 28) * 96 / 25.4;
+  const measure = (zoom) => {
+    page.style.zoom = zoom;
+    const groups = [];
+    let glue = false;
+    page.querySelectorAll('header,h1,h2,h3,section,p,li,tr').forEach((e) => {
+      if (e.parentElement.closest('header,section,p,li')) return;
+      const r = e.getBoundingClientRect(), head = !!e.closest('thead');
+      const near = e.matches('.fine') || (e.localName === 'tr' && !head && [...e.parentElement.children].indexOf(e) >= e.parentElement.children.length - 2);
+      const last = groups[groups.length - 1];
+      if (last && (glue || near)) last.bottom = r.bottom;
+      else groups.push({ top: r.top, bottom: r.bottom, head: e.localName === 'tr' && !head ? e.closest('table').querySelector('thead') : null });
+      glue = head || /^h[23]$/.test(e.localName);
+    });
+    let pages = 1, start = groups[0].top, used = 0;
+    groups.forEach((g) => {
+      if (g.bottom - start > PAGE) { pages++; start = g.top - (g.head ? g.head.getBoundingClientRect().height : 0); }
+      used = (g.bottom - start) / PAGE;
+    });
+    return { pages, used };
+  };
+  document.body.classList.add('measure');
+  const full = measure(1);
+  let fit = 1;
+  if (full.pages > 1 && full.used < 0.25) fit = [0.97, 0.94, 0.91, 0.88].find((z) => measure(z).pages < full.pages) || 1;
+  page.style.zoom = '';
+  document.body.classList.remove('measure');
+  page.style.setProperty('--fit', fit);
+}
 document.getElementById('print').onclick = () => window.print();
