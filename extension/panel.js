@@ -75,7 +75,7 @@ function renderSummary() {
   const kw = result.checks.filter((c) => c.id.startsWith('kw-'));
   $('kw-places').replaceChildren(...kw.map((c) => h('li', { title: c.found }, icon(c.status), ' ', c.id === 'kw-count' ? c.found.replace(/ in the main content.*/, '') : c.name.replace(/^Keyword in (an )?/, '').replace(/^./, (x) => x.toUpperCase()))));
   $('fix-title').textContent = result.topTitle;
-  $('fixes').replaceChildren(...(result.top.length ? result.top.map((c) => h('li', {}, h('div', {}, h('b', {}, c.name), h('p', { class: 'found' }, c.found), h('p', {}, c.fix)))) : [h('li', {}, h('p', {}, 'This page passed every check.'))]));
+  $('fixes').replaceChildren(...(result.top.length ? result.top.map((c) => h('li', {}, h('div', {}, h('b', {}, c.name), h('p', { class: 'found' }, c.found), h('p', {}, c.fix)))) : [h('li', {}, h('p', {}, 'This page passed all FixList checks. Content quality, backlinks and rankings are not checked.'))]));
   const by = (st) => result.checks.filter((c) => c.status === st);
   const groups = [['fail', 'Problems'], ['warn', 'Warnings'], ['pass', 'Passed'], ['info', 'Notes']];
   $('all').replaceChildren(h('h2', {}, 'All checks'), ...groups.filter(([st]) => by(st).length).map(([st, t]) => fold(t + ' (' + by(st).length + ')', false, by(st).map(item))));

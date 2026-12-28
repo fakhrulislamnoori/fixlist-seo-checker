@@ -76,6 +76,14 @@ test('links in review widgets are not reported', () => {
   const l = { href: 'https://example.net/', text: 'Learn more', kind: 'external', nofollow: false, content: true };
   assert.equal(C.linkIssue(l), 'Weak text'); assert.equal(C.linkIssue({ ...l, widget: true }), '');
 });
+test('ten or more weak links cost more', () => {
+  const run = (k) => C.runChecks({ ...base(), links: [...base().links, ...Array.from({ length: k }, (_, i) => ({ href: 'https://example.com/' + i, text: 'Read more', kind: 'internal', content: true }))] });
+  assert.ok(run(12).score < run(9).score); assert.equal(run(9).score, run(1).score); assert.equal(run(12).topTitle, 'Small improvements');
+});
+test('all schema types are listed', () => {
+  const r = C.runChecks({ ...base(), schema: { types: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], errors: [] } });
+  assert.equal(r.checks.find((c) => c.id === 'schema').found, 'Found: A, B, C, D, E, F, G.');
+});
 test('only low priority problems are called small improvements', () => {
   const skip = [...base().headings, { level: 4, text: 'Author' }];
   assert.equal(C.runChecks({ ...base(), headings: skip }).topTitle, 'Small improvements');

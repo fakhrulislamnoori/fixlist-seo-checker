@@ -14,9 +14,9 @@ h1{font-size:28px;line-height:1.2}
 .score{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center;background:#f3f5f6;border-radius:10px;padding:20px 24px;margin-top:26px}
 .score>b{font-size:58px;line-height:1}
 .score small{display:block;font-size:12px;font-weight:400;color:#5a6671;margin-top:4px}
-h2{font-size:18px;margin:24px 0 6px;break-after:avoid}
+h2{font-size:18px;margin:20px 0 6px;break-after:avoid}
 ol{list-style:none;counter-reset:f}
-ol li{counter-increment:f;display:grid;grid-template-columns:36px 1fr;padding:11px 0;border-top:1px solid #dbe0e4;break-inside:avoid}
+ol li{counter-increment:f;display:grid;grid-template-columns:36px 1fr;padding:8px 0;border-top:1px solid #dbe0e4;break-inside:avoid}
 ol li::before{content:counter(f);background:#ffd23f;font-weight:700;width:24px;height:24px;line-height:24px;text-align:center;border-radius:5px}
 .found{color:#5a6671}
 table{width:100%;border-collapse:collapse;font-size:13px}

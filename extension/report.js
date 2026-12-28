@@ -25,6 +25,7 @@ const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
   if (r.note) page.append(h('p', 'note', r.note));
   const n = h('b', r.score >= 80 ? 'pass' : r.score >= 50 ? 'warn' : 'fail', String(r.score), h('small', '', 'out of 100'));
   page.append(h('section', 'score', n, h('div', '', h('strong', !r.index.ok ? 'fail' : r.index.other ? 'warn' : 'pass', !r.index.ok ? 'Google cannot index this page' : r.index.other ? 'Google may index another page instead' : 'Nothing blocks Google from indexing this page'), h('p', '', r.index.ok && r.index.other ? 'The canonical tag points to a different address.' : r.index.reason), h('p', 'found', num(count('fail'), 'problem') + ', ' + num(count('warn'), 'warning') + ', ' + count('pass') + ' passed'))));
+  if (!r.top.length) page.append(h('p', 'note', 'This page passed all FixList checks. Content quality, backlinks and rankings are not checked.'));
   const chars = (t) => { const k = [...t].length; return ' (' + k + (k === 1 ? ' character)' : ' characters)'); };
   const fact = (k, v) => h('tr', '', h('td', '', k), h('td', '', v));
   page.append(h('h2', '', 'Page details'), h('table', 'facts', h('tbody', '',

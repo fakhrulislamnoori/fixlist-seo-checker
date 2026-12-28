@@ -211,14 +211,14 @@
     if (d.headings.length) add('order', 'Content', 'Heading order', 'low', jumps.length ? 'warn' : 'pass', jumps.length ? 'Levels are skipped ' + n(jumps.length, 'time') + ' (' + [...new Set(jumps)].slice(0, 3).join(', ') + ').' : 'No heading levels are skipped.', 'Go down one level at a time: H2, then H3, then H4. This mainly helps people who use screen readers.');
 
     const issues = d.links.map(linkIssue), weak = issues.filter((x) => x === 'Weak text').length, blank = issues.filter(Boolean).length - weak;
-    if (d.links.length) add('anchors', 'Links', 'Link text', 'low', blank || weak ? 'warn' : 'pass', blank || weak ? [blank && n(blank, 'empty link'), weak && n(weak, 'link') + ' with weak text such as "read more"'].filter(Boolean).join(' and ') + '.' : 'Links have a target and clear text.', blank ? 'Give each link a real address and words that describe the page it opens.' : 'Use words that describe the page the link opens.');
+    if (d.links.length) add('anchors', 'Links', 'Link text', blank + weak >= 10 ? 'medium' : 'low', blank || weak ? 'warn' : 'pass', blank || weak ? [blank && n(blank, 'empty link'), weak && n(weak, 'link') + ' with weak text such as "read more"'].filter(Boolean).join(' and ') + '.' : 'Links have a target and clear text.', blank ? 'Give each link a real address and words that describe the page it opens.' : 'Use words that describe the page the link opens.');
 
     const ext = d.links.filter((l) => l.kind === 'external').length;
     add('external', 'Links', 'External links', 'low', ext ? 'pass' : 'warn', ext ? n(ext, 'external link') + ' on the page.' : 'The page has no external links.', 'Link to one trusted source, such as an official website, where it helps the reader.');
 
     const s = d.schema;
     if (s.errors.length) add('schema', 'Technical', 'Schema', 'low', 'fail', n(s.errors.length, 'schema block') + ' has a code error.', 'Correct the code and test it with the Rich Results Test. Search engines skip schema they cannot read.');
-    else if (s.types.length) add('schema', 'Technical', 'Schema', 'low', 'pass', 'Found: ' + s.types.slice(0, 5).join(', ') + (s.types.length > 5 ? ' and ' + (s.types.length - 5) + ' more' : '') + '.');
+    else if (s.types.length) add('schema', 'Technical', 'Schema', 'low', 'pass', 'Found: ' + s.types.slice(0, 30).join(', ') + (s.types.length > 30 ? ' and ' + (s.types.length - 30) + ' more' : '') + '.');
     else add('schema', 'Technical', 'Schema', 'low', 'info', 'No schema was found. It is optional, but it can help you get rich results.');
 
     const miss = ['title', 'description', 'image'].filter((k) => !d.social['og:' + k]);
@@ -273,8 +273,9 @@
     if (!idx.ok) score = Math.min(score, 30);
     const lost = (c) => c.weight * (1 - VALUE[c.status]);
     const top = scored.filter((c) => c.status !== 'pass').sort((a, b) => lost(b) - lost(a) || b.weight - a.weight).slice(0, 5);
-    // When only low priority checks are left, there is nothing to fix first.
-    const topTitle = !top.length ? 'Nothing to fix' : top.every((c) => c.level === 'low') ? 'Small improvements' : 'Fix these first';
+    // Without a real problem or a high priority warning, there is nothing to fix first.
+    const serious = (c) => c.level === 'critical' || c.level === 'high' || (c.level === 'medium' && c.status === 'fail');
+    const topTitle = !top.length ? 'Nothing to fix' : top.some(serious) ? 'Fix these first' : 'Small improvements';
     return { score, checks: out, top, topTitle, index: idx };
   }
 
