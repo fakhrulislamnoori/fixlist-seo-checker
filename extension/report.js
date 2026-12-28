@@ -46,6 +46,6 @@ const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
     const list = r.checks.filter((c) => c.area === area);
     if (list.length) page.append(h('h2', '', { Snippet: 'Title and description', Technical: 'Technical SEO' }[area] || area), table('', ['Result', 'Check', 'What we found'], list.map((c) => h('tr', '', h('td', c.status, WORD[c.status]), h('td', '', c.name), h('td', '', c.found)))));
   });
-  page.append(h('p', 'fine', 'The score is a guide based on on-page checks. It is not a Google score and does not predict rankings.' + (b.credit !== false ? ' Made with FixList.' : '')));
+  page.append(h('p', 'fine', 'The score is a guide, not a Google score, and it does not predict rankings.' + (b.credit !== false ? ' Made with FixList.' : '')));
 })();
 document.getElementById('print').onclick = () => window.print();
