@@ -43,6 +43,7 @@ async function scan(id) {
   const same = data && data.url === got.url;
   const untouched = same && $('new-title').value === data.title && $('new-desc').value === data.description;
   tabId = id; data = got; bannerFor = '';
+  data.titleWidth = width(data.title, TITLE_FONT);
   if (untouched) { $('new-title').value = data.title; $('new-desc').value = data.description; }
   if (!same) {
     const d = (await getDrafts())[data.url];
@@ -73,7 +74,7 @@ function renderSummary() {
   renderDetails();
   const kw = result.checks.filter((c) => c.id.startsWith('kw-'));
   $('kw-places').replaceChildren(...kw.map((c) => h('li', { title: c.found }, icon(c.status), ' ', c.id === 'kw-count' ? c.found.replace(/ in the main content.*/, '') : c.name.replace(/^Keyword in (an )?/, '').replace(/^./, (x) => x.toUpperCase()))));
-  $('fix-title').textContent = result.top.length ? 'Fix these first' : 'Nothing to fix';
+  $('fix-title').textContent = result.topTitle;
   $('fixes').replaceChildren(...(result.top.length ? result.top.map((c) => h('li', {}, h('div', {}, h('b', {}, c.name), h('p', { class: 'found' }, c.found), h('p', {}, c.fix)))) : [h('li', {}, h('p', {}, 'This page passed every check.'))]));
   const by = (st) => result.checks.filter((c) => c.status === st);
   const groups = [['fail', 'Problems'], ['warn', 'Warnings'], ['pass', 'Passed'], ['info', 'Notes']];
@@ -115,10 +116,11 @@ function cut(text, font, max) {
   return (t || text.slice(0, 40)) + ' ...';
 }
 const TITLE_FONT = '20px Arial, sans-serif', DESC_FONT = '14px Arial, sans-serif';
-function meter(el, text, [min, max], tooWide) {
+// Width decides for titles: a title over the guide is fine when it still fits.
+function meter(el, text, [min, max], tooWide, byWidth) {
   const len = [...text].length;
-  const st = !len ? 'fail' : len < min || len > max || tooWide ? 'warn' : 'pass';
-  const say = !len ? 'Empty' : len < min ? (min - len) + ' more to reach ' + min : len > max ? (len - max) + ' over the limit' : tooWide ? 'Good count, but wide letters may get cut off' : 'Good length';
+  const st = !len ? 'fail' : len < min || (len > max && !byWidth) || tooWide ? 'warn' : 'pass';
+  const say = !len ? 'Empty' : len < min ? (min - len) + ' more to reach ' + min : len > max ? byWidth && !tooWide ? 'A little long, but it should fit in Google' : (len - max) + ' over the limit' : tooWide ? 'Good count, but wide letters may get cut off' : 'Good length';
   const kw = $('keyword').value.trim(), m = kw && C.norm(kw) ? C.matchKeyword(text, kw) : '';
   const bar = h('i'); bar.style.width = Math.min(100, len / max * 100) + '%';
   el.replaceChildren(h('div', { class: 'bar ' + st }, bar), h('span', { class: st }, len + ' / ' + min + '–' + max + ' characters. ' + say + '.'), ...(m ? [h('span', { class: 'sub' }, icon(m === 'exact' ? 'pass' : m === 'partial' ? 'warn' : 'fail'), m === 'exact' ? ' Keyword is in the text' : m === 'partial' ? ' Keyword words are there, but not as a phrase' : ' Keyword is missing')] : []));
@@ -132,7 +134,7 @@ function renderSnippet() {
   $('pv-desc').textContent = d ? cut(d, DESC_FONT, mobile ? 800 : 960) : 'No description. Google will choose text from the page.';
   $('preview').style.maxWidth = mobile ? '300px' : '';
   $('pv-desktop').setAttribute('aria-pressed', !mobile); $('pv-mobile').setAttribute('aria-pressed', mobile);
-  meter($('title-meter'), t, C.LIMITS.title, width(t, TITLE_FONT) > 600);
+  meter($('title-meter'), t, C.LIMITS.title, width(t, TITLE_FONT) > C.LIMITS.titleWidth, true);
   meter($('desc-meter'), d, C.LIMITS.description, width(d, DESC_FONT) > 960);
 }
 
@@ -159,14 +161,9 @@ function download(name, rows) {
   toast('CSV downloaded');
 }
 const csvButton = (text, run) => h('button', { type: 'button', class: 'csv', onclick: run }, text);
-function linkIssue(l) {
-  if (l.kind === 'empty') return 'No address';
-  if (!l.text && l.kind !== 'other') return 'No text';
-  return ['internal', 'external'].includes(l.kind) && C.WEAK.has(C.norm(l.text)) ? 'Weak text' : '';
-}
 function linksCsv() {
   download('links', [['Text', 'Address', 'Type', 'Nofollow', 'In main content', 'Problem'],
-    ...data.links.map((l) => [l.text, l.href, l.kind === 'other' ? 'phone, email or other' : l.kind, l.nofollow ? 'yes' : 'no', l.content ? 'yes' : 'no', linkIssue(l)])]);
+    ...data.links.map((l) => [l.text, l.href, l.kind === 'other' ? 'phone, email or other' : l.kind, l.nofollow ? 'yes' : 'no', l.content ? 'yes' : 'no', C.linkIssue(l)])]);
 }
 function imagesCsv() {
   download('images', [['Image', 'Alt text', 'Width', 'Height', 'Shown width', 'Problem'],
@@ -211,7 +208,7 @@ function renderLinks() {
   const L = data.links, kind = (k) => L.filter((l) => l.kind === k);
   const web = L.filter((l) => ['internal', 'external'].includes(l.kind));
   const row = (l) => h('li', {}, l.text ? h('span', {}, l.text) : h('span', { class: 'warn' }, '(no text)'), l.nofollow && h('span', { class: 'sub' }, 'nofollow'), h('span', { class: 'sub' }, link(l.href)));
-  const issues = L.filter(linkIssue), unique = new Set(web.map((l) => l.href.split('#')[0])).size;
+  const issues = L.filter(C.linkIssue), unique = new Set(web.map((l) => l.href.split('#')[0])).size;
   const nofollow = web.filter((l) => l.nofollow);
   const tech = ['index', 'canonical', 'https', 'viewport', 'js', 'schema', 'social', 'sitemap', 'lang', 'hreflang'].map((id) => result.checks.find((c) => c.id === id)).filter(Boolean);
   const pair = (k, v) => h('li', {}, h('b', {}, k), h('span', { class: 'sub' }, v || 'Not set'));
@@ -250,18 +247,18 @@ $('r-logo').addEventListener('change', () => {
 });
 $('logo-remove').addEventListener('click', () => { brand.logo = ''; $('r-logo').value = ''; showLogo(); saveBrand(); });
 // The exact images and links behind each problem, so a developer can find them.
-const shortUrl = (u) => u.length > 90 ? u.slice(0, 87) + '…' : u;
+const { shortUrl } = C;
 function evidence() {
   const name = (i) => i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src;
   const url = (u) => isWeb(u) ? u : '';
   const group = (title, list) => {
     const map = new Map();
-    list.forEach((x) => { const k = x.text + '|' + x.note; if (map.has(k)) map.get(k).times++; else map.set(k, { ...x, times: 1 }); });
+    list.forEach((x) => { const k = x.text + '|' + x.note + '|' + (x.url || ''); if (map.has(k)) map.get(k).times++; else map.set(k, { ...x, times: 1 }); });
     const all = [...map.values()];
-    return { title: title + ' (' + list.length + ')', items: all.slice(0, 10), more: Math.max(0, all.length - 10) };
+    return { title: title + ' (' + list.length + ')', items: all.slice(0, 300), more: Math.max(0, all.length - 300) };
   };
   const img = data.images, L = data.links;
-  const noText = (l) => l.kind === 'empty' || (!l.text && l.kind !== 'other');
+  const issue = (...names) => L.filter((l) => names.includes(C.linkIssue(l)));
   let prev = 0;
   const skips = [];
   data.headings.forEach((x) => { if (prev && x.level > prev + 1) skips.push({ text: x.text || '(empty heading)', note: 'H' + prev + ' to H' + x.level }); prev = x.level; });
@@ -272,8 +269,8 @@ function evidence() {
     group('Images without alt text', img.filter((i) => i.alt === null && !i.decorative).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Broken images', img.filter((i) => i.broken).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Oversized images', img.filter((i) => i.big).map((i) => ({ text: name(i), note: i.w + ' px wide, shown at ' + i.shown + ' px', url: url(i.src) }))),
-    group('Empty links', L.filter(noText).map((l) => ({ text: l.text || '(no text)', note: [l.kind === 'empty' ? 'Address: ' + shortUrl(l.href) : shortUrl(l.href), l.hint && 'Find it: ' + l.hint].filter(Boolean).join(', ') }))),
-    group('Links with weak text', L.filter((l) => ['internal', 'external'].includes(l.kind) && C.WEAK.has(C.norm(l.text))).map((l) => ({ text: l.text, note: shortUrl(l.href), url: url(l.href) }))),
+    group('Empty links', issue('No address', 'No text').map((l) => ({ text: l.text || '(no text)', note: [l.kind === 'empty' ? 'Address: ' + shortUrl(l.href) : shortUrl(l.href), l.hint && 'Find it: ' + l.hint].filter(Boolean).join(', ') }))),
+    group('Links with weak text', issue('Weak text').map((l) => ({ text: l.text, note: shortUrl(l.href), url: url(l.href) }))),
     group('Schema errors', data.schema.errors.map((e) => ({ text: e, note: '' })))
   ].filter((g) => g.items.length);
 }
@@ -285,8 +282,8 @@ $('open-report').addEventListener('click', async () => {
   await chrome.storage.session.remove(old);
   await chrome.storage.session.set({ [id]: { brand, client: $('r-client').value.trim(), note: $('r-note').value.trim(), keyword: $('keyword').value.trim(), date: Date.now(),
     url: data.url, moved: data.moved, title: data.title, description: data.description, newTitle: $('new-title').value.trim(), newDescription: $('new-desc').value.trim(),
-    facts: { levels: [1, 2, 3, 4, 5, 6].map((n) => data.headings.filter((x) => x.level === n).length), words: data.wordCount, images: data.images.length, links: data.links.filter((l) => ['internal', 'external'].includes(l.kind)).length },
-    evidence: evidence(), score: result.score, checks: result.checks, top: result.top, index: result.index } });
+    facts: { levels: [1, 2, 3, 4, 5, 6].map((n) => data.headings.filter((x) => x.level === n).length), words: data.wordCount, images: data.images.length, internal: data.links.filter((l) => l.kind === 'internal').length, external: data.links.filter((l) => l.kind === 'external').length },
+    evidence: evidence(), score: result.score, checks: result.checks, top: result.top, topTitle: result.topTitle, index: result.index } });
   chrome.tabs.create({ url: chrome.runtime.getURL('report.html') + '?id=' + id });
 });
 
@@ -326,7 +323,7 @@ $('reset').onclick = () => { $('new-title').value = data.title; $('new-desc').va
 $('copy-results').onclick = () => {
   const lines = ['FixList: ' + data.url, 'Score: ' + result.score + '/100', $('index-answer').querySelector('strong').textContent + '. ' + $('index-answer').querySelector('p').textContent];
   if ($('keyword').value.trim()) lines.push('Keyword: ' + $('keyword').value.trim());
-  if (result.top.length) lines.push('', 'Fix these first', ...result.top.map((c, i) => (i + 1) + '. ' + c.name + ': ' + c.found + ' ' + c.fix));
+  if (result.top.length) lines.push('', result.topTitle, ...result.top.map((c, i) => (i + 1) + '. ' + c.name + ': ' + c.found + ' ' + c.fix));
   lines.push('', 'All checks', ...result.checks.map((c) => '[' + WORD[c.status] + '] ' + c.name + ': ' + c.found));
   copy(lines.join('\n'), 'Results');
 };

@@ -31,8 +31,8 @@ const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
     fact('Title', r.title ? h('span', '', r.title, h('span', 'found', chars(r.title))) : 'Missing'),
     fact('Description', r.description ? h('span', '', r.description, h('span', 'found', chars(r.description))) : 'Missing'),
     fact('Headings', r.facts.levels.map((x, i) => 'H' + (i + 1) + ': ' + x).join('    ')),
-    fact('Content', num(r.facts.words, 'word') + ', ' + num(r.facts.images, 'image') + ', ' + num(r.facts.links, 'link')))));
-  if (r.top.length) page.append(h('h2', '', 'Fix these first'), h('ol', '', r.top.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', c.found), h('p', '', forClient(c.fix)))))));
+    fact('Content', num(r.facts.words, 'word') + ', ' + num(r.facts.images, 'image') + ', ' + num(r.facts.internal + r.facts.external, 'link') + ' (' + r.facts.internal + ' internal, ' + r.facts.external + ' external)'))));
+  if (r.top.length) page.append(h('h2', '', r.topTitle), h('ol', '', r.top.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', c.found), h('p', '', forClient(c.fix)))))));
   const rows = [['Title', r.title, r.newTitle], ['Description', r.description, r.newDescription]].filter(([, a, z]) => z && a !== z);
   if (rows.length) page.append(h('h2', '', 'Suggested search snippet'), table('snip', ['', 'Current', 'Suggested'], rows.map(([k, a, z]) => h('tr', '', h('td', '', k), h('td', '', a || 'None'), h('td', '', z)))));
   if (r.evidence.length) {

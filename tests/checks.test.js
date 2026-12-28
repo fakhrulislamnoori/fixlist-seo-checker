@@ -13,8 +13,10 @@ const base = () => ({
 const status = (d, id, kw) => C.runChecks(d, kw).checks.find((c) => c.id === id).status;
 
 test('a good page scores 100', () => { const r = C.runChecks(base(), ''); assert.equal(r.score, 100, JSON.stringify(r.top)); assert.equal(r.top.length, 0); });
-test('title limits are 30 to 60', () => {
-  for (const [len, want] of [[0, 'fail'], [29, 'warn'], [30, 'pass'], [60, 'pass'], [61, 'warn']]) assert.equal(status({ ...base(), title: 'x'.repeat(len) }, 'title'), want, 'length ' + len);
+test('title limits: 30 characters at least, and 600 px wide at most', () => {
+  for (const [len, want] of [[0, 'fail'], [29, 'warn'], [30, 'pass'], [61, 'pass'], [70, 'warn']]) assert.equal(status({ ...base(), title: 'x'.repeat(len) }, 'title'), want, 'length ' + len);
+  const score = (len, titleWidth) => C.runChecks({ ...base(), title: 'x'.repeat(len), titleWidth }).score;
+  assert.equal(score(61, 543), 100); assert.ok(score(58, 640) >= 97); assert.ok(score(20, 200) < 97); assert.ok(score(0, 0) < 90);
 });
 test('description limits are 120 to 155', () => {
   for (const [len, want] of [[0, 'fail'], [119, 'warn'], [120, 'pass'], [155, 'pass'], [156, 'warn']]) assert.equal(status({ ...base(), description: 'x'.repeat(len) }, 'desc'), want, 'length ' + len);
@@ -69,6 +71,21 @@ test('a button link is fine with text, but not without it', () => {
   assert.equal(run(link('empty', 'Our guide')).status, 'warn');
   assert.match(run(link('empty', 'Our guide')).fix, /real address/);
   assert.doesNotMatch(run(link('internal', 'Read more')).fix, /real address/);
+});
+test('links in review widgets are not reported', () => {
+  const l = { href: 'https://example.net/', text: 'Learn more', kind: 'external', nofollow: false, content: true };
+  assert.equal(C.linkIssue(l), 'Weak text'); assert.equal(C.linkIssue({ ...l, widget: true }), '');
+});
+test('only low priority problems are called small improvements', () => {
+  const skip = [...base().headings, { level: 4, text: 'Author' }];
+  assert.equal(C.runChecks({ ...base(), headings: skip }).topTitle, 'Small improvements');
+  assert.equal(C.runChecks({ ...base(), headings: skip, description: '' }).topTitle, 'Fix these first');
+  assert.equal(C.runChecks(base()).topTitle, 'Nothing to fix');
+});
+test('report addresses are short and have no tracking parts', () => {
+  assert.equal(C.shortUrl('https://www.google.com/search?q=Example+Co&biw=1920&bih=937&sxsrf=ALiC'), 'google.com/search?q=Example+Co');
+  assert.equal(C.shortUrl('https://example.com/a/?id=5&utm_source=x'), 'example.com/a/?id=5');
+  assert.equal(C.shortUrl('(empty)'), '(empty)'); assert.equal(C.shortUrl('https://example.com/' + 'a'.repeat(200)).length, 100);
 });
 test('keyword matching', () => {
   assert.equal(C.matchKeyword('Best Kitchen-Remodeling in town', 'kitchen remodeling'), 'exact');

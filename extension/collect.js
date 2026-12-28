@@ -1,12 +1,16 @@
 // Runs inside the page being checked. It only reads; it never changes the page.
 (async () => {
+  // Sliders copy their slides so they can loop. The copies are not real content.
+  const COPY = '[class*=owl-item].cloned,.swiper-slide-duplicate,.slick-cloned,.splide__slide--clone,.glide__slide--clone,.tns-slide-cloned,.bx-clone';
   // The WordPress admin bar is only visible to logged-in users, so it is never part of the check.
-  const notAdmin = (e) => !e.closest('#wpadminbar');
-  const SKIP = '#wpadminbar,script,style,noscript,template,svg,iframe,object,nav,footer,aside,select,textarea,[role=navigation],[role=contentinfo],[aria-hidden=true],#onetrust-consent-sdk,#CybotCookiebotDialog,#cookie-law-info-bar,.cookie-banner,.cookie-notice,[role=tooltip],' +
+  const real = (e) => !e.closest('#wpadminbar,' + COPY);
+  // Review widgets add links that the website owner cannot edit.
+  const WIDGET = '.ti-widget,.trustpilot-widget,.jdgm-widget,.yotpo,.rplg,.sk-ww-google-reviews,[class*=elfsight-app]';
+  const SKIP = COPY + ',#wpadminbar,script,style,noscript,template,svg,iframe,object,nav,footer,aside,select,textarea,[role=navigation],[role=contentinfo],[aria-hidden=true],#onetrust-consent-sdk,#CybotCookiebotDialog,#cookie-law-info-bar,.cookie-banner,.cookie-notice,[role=tooltip],' +
     // Trustindex adds dates, tooltips and buttons to its reviews only after they scroll into view.
     '.ti-with-tooltip,.ti-verified-tooltip,.ti-read-more';
-  // For the whole-page count, only code and the admin bar are left out.
-  const CODE = '#wpadminbar,script,style,noscript,template,svg,iframe,object';
+  // For the whole-page count, only code, slider copies and the admin bar are left out.
+  const CODE = COPY + ',#wpadminbar,script,style,noscript,template,svg,iframe,object';
   const BLOCK = 'p,div,li,h1,h2,h3,h4,h5,h6,td,th,dt,dd,section,article,main,header,blockquote,figcaption,button,label,pre,address,summary,body';
   const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const UNSPACED = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/g;
@@ -78,7 +82,7 @@
   const spaced = !((introSource.match(UNSPACED) || []).length > introSource.length * 0.2);
   const intro = wordsOf(introSource).slice(0, 50).join(spaced ? ' ' : '');
 
-  const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(notAdmin).map((el) => ({
+  const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(real).map((el) => ({
     level: +el.localName[1],
     text: clean(el.textContent) || clean([...el.querySelectorAll('img[alt]')].map((i) => i.alt).join(' ')),
     hidden: el.checkVisibility ? !el.checkVisibility() : false
@@ -90,7 +94,7 @@
   const BUTTON = /menu|toggle|scroll|top\b|close|open|slide|prev|next|tab\b|tabs|accordion|collapse|dropdown|popup|modal|share|print|lang|translat|flag|cart|search|filter|cookie|consent/i;
   const isButton = (a) => a.matches('[role=button],[role=tab],[role=menuitem],[onclick],[aria-expanded],[aria-controls],[aria-haspopup],[data-toggle],[data-bs-toggle]') ||
     BUTTON.test(a.id + ' ' + (a.getAttribute('class') || '')) || !root.contains(a) || !!a.closest('nav,footer,[role=navigation]') || !!(a.closest('header') && !a.closest('main,article'));
-  const links = [...document.querySelectorAll('a[href]')].filter((a) => a.namespaceURI === 'http://www.w3.org/1999/xhtml' && notAdmin(a)).map((a) => {
+  const links = [...document.querySelectorAll('a[href]')].filter((a) => a.namespaceURI === 'http://www.w3.org/1999/xhtml' && real(a)).map((a) => {
     const raw = a.getAttribute('href').trim();
     const href = abs(raw);
     const label = clean(a.textContent) || clean(a.getAttribute('aria-label')) || clean([...a.querySelectorAll('img[alt]')].map((i) => i.alt).join(' ')) ||
@@ -106,11 +110,11 @@
     const rel = (a.getAttribute('rel') || '').toLowerCase();
     // Helps people find a link that has no text or no address.
     const hint = kind === 'empty' || kind === 'button' || !label ? (a.id ? '#' + a.id : [...a.classList].slice(0, 2).map((c) => '.' + c).join('')) || clean(a.title) : '';
-    return { href: kind === 'empty' || kind === 'button' ? raw || '(empty)' : href || raw, hint, text: label.slice(0, 160), kind, nofollow: /\b(nofollow|ugc|sponsored)\b/.test(rel),
+    return { href: kind === 'empty' || kind === 'button' ? raw || '(empty)' : href || raw, hint, text: label.slice(0, 160), kind, widget: !!a.closest(WIDGET), nofollow: /\b(nofollow|ugc|sponsored)\b/.test(rel),
       content: !!root && root.contains(a) && !a.closest('nav,footer,aside,[role=navigation]') && !(a.closest('header') && !a.closest('main,article')) };
   });
 
-  const images = [...document.querySelectorAll('img')].filter(notAdmin).map((img) => {
+  const images = [...document.querySelectorAll('img')].filter(real).map((img) => {
     const box = img.getBoundingClientRect();
     const src = img.currentSrc || img.src || img.getAttribute('data-src') || '';
     const svg = /\.svg(\?|#|$)/i.test(src) || src.startsWith('data:image/svg');

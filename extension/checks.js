@@ -1,6 +1,6 @@
 // The rules. Plain functions with no browser access, so they can be tested on their own.
 (function (root) {
-  const LIMITS = { title: [30, 60], description: [120, 155], wordsFail: 300, wordsWarn: 500 };
+  const LIMITS = { title: [30, 60], titleWidth: 600, description: [120, 155], wordsFail: 300, wordsWarn: 500 };
   const WEIGHT = { critical: 10, high: 6, medium: 3, low: 1 };
   const VALUE = { pass: 1, warn: 0.5, fail: 0 };
   const CJK = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/;
@@ -113,6 +113,27 @@
     return { ok: true, reason: 'No noindex tag or robots.txt block was found.' };
   }
 
+  function linkIssue(l) {
+    if (l.widget) return '';
+    if (l.kind === 'empty') return 'No address';
+    if (!l.text && l.kind !== 'other') return 'No text';
+    return ['internal', 'external'].includes(l.kind) && WEAK.has(norm(l.text)) ? 'Weak text' : '';
+  }
+  // A short address for reports: no protocol, no tracking parts. The link itself keeps the full address.
+  const TRACK = /^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|yclid|mc_[ce]id|_ga|_gl|srsltid|biw|bih|sxsrf|sca_\w+|ei|ved|uact|oq|aqs|gs_\w+|sclient|sourceid|ie|rlz|stick|dpr)$/i;
+  function shortUrl(u, max = 100) {
+    let s = u;
+    try {
+      const x = new URL(u);
+      if (/^https?:$/.test(x.protocol)) {
+        const q = x.search.slice(1).split('&').filter((p) => p && !TRACK.test(p.split('=')[0])).join('&');
+        s = x.host.replace(/^www\./, '') + x.pathname + (q ? '?' + q : '') + x.hash;
+        try { s = decodeURI(s); } catch { /* keep encoded */ }
+      }
+    } catch { /* not a full address */ }
+    return s.length > max ? s.slice(0, max - 1) + '…' : s;
+  }
+
   function runChecks(d, keyword) {
     const out = [];
     const add = (id, area, name, level, status, found, fix) => out.push({ id, area, name, level, weight: WEIGHT[level], status, found, fix: fix || '' });
@@ -124,8 +145,10 @@
     const tl = [...d.title].length, [tMin, tMax] = LIMITS.title;
     if (!tl) add('title', 'Snippet', 'Page title', 'critical', 'fail', 'The page has no title.', 'Add one clear title of ' + tMin + '–' + tMax + ' characters that names the main topic.');
     else if (d.titleCount > 1) add('title', 'Snippet', 'Page title', 'critical', 'warn', 'The page has ' + d.titleCount + ' title tags.', 'Keep one title tag. Two SEO plugins, or a plugin plus the theme, often cause this.');
-    else if (tl < tMin) add('title', 'Snippet', 'Page title', 'critical', 'warn', 'The title is short: ' + n(tl, 'character') + '.', 'Write ' + tMin + '–' + tMax + ' characters. Add what the page offers, the place, or your brand.');
-    else if (tl > tMax) add('title', 'Snippet', 'Page title', 'critical', 'warn', 'The title is long: ' + tl + ' characters.', 'Shorten it to ' + tMax + ' characters or fewer, with the main topic near the start. Google may cut the rest.');
+    else if (tl < tMin) add('title', 'Snippet', 'Page title', 'high', 'warn', 'The title is short: ' + n(tl, 'character') + '.', 'Write ' + tMin + '–' + tMax + ' characters. Add what the page offers, the place, or your brand.');
+    // Google cuts titles by width, not by a number of characters.
+    else if ((d.titleWidth || tl * 9.5) > LIMITS.titleWidth) add('title', 'Snippet', 'Page title', 'medium', 'warn', 'The title is too wide for Google: ' + tl + ' characters.', 'Google may cut the end. Shorten it to about ' + tMax + ' characters, with the main topic near the start.');
+    else if (tl > tMax) add('title', 'Snippet', 'Page title', 'critical', 'pass', tl + ' characters. It is a little long, but it should fit in Google.');
     else add('title', 'Snippet', 'Page title', 'critical', 'pass', 'Good length: ' + tl + ' characters.');
 
     const h1s = d.headings.filter((h) => h.level === 1), h1Text = h1s.filter((h) => h.text);
@@ -161,8 +184,8 @@
       'Check that the page is not too thin. Add useful detail, such as answers, examples, steps or prices. This is a hint, not a Google ranking factor.');
 
     // Medium
-    const inContent = d.links.filter((l) => l.content && l.kind === 'internal').length;
-    add('internal', 'Links', 'Internal links', 'medium', inContent ? 'pass' : 'fail', inContent ? n(inContent, 'internal link') + ' in the main content.' : 'The main content has no internal links.', 'Link to 2–3 related pages on your site from the text, using words that describe each page.');
+    const internal = d.links.filter((l) => l.kind === 'internal'), inContent = internal.filter((l) => l.content).length;
+    add('internal', 'Links', 'Internal links', 'medium', inContent ? 'pass' : 'fail', inContent ? n(internal.length, 'internal link') + ' on the page, ' + inContent + ' in the main content.' : internal.length ? n(internal.length, 'internal link') + ' on the page, but none in the main content.' : 'The page has no internal links.', 'Link to 2–3 related pages on your site from the text, using words that describe each page.');
 
     const needAlt = d.images.filter((i) => !i.decorative), noAlt = needAlt.filter((i) => i.alt === null);
     if (!d.images.length) add('alt', 'Images', 'Image alt text', 'medium', 'info', 'No images were found.');
@@ -185,10 +208,9 @@
     let prev = 0;
     const jumps = [];
     d.headings.forEach((h) => { if (prev && h.level > prev + 1) jumps.push('H' + prev + ' to H' + h.level); prev = h.level; });
-    if (d.headings.length) add('order', 'Content', 'Heading order', 'low', jumps.length ? 'warn' : 'pass', jumps.length ? 'Levels are skipped ' + n(jumps.length, 'time') + ' (' + [...new Set(jumps)].slice(0, 3).join(', ') + ').' : 'No heading levels are skipped.', 'Go down one level at a time: H2, then H3, then H4.');
+    if (d.headings.length) add('order', 'Content', 'Heading order', 'low', jumps.length ? 'warn' : 'pass', jumps.length ? 'Levels are skipped ' + n(jumps.length, 'time') + ' (' + [...new Set(jumps)].slice(0, 3).join(', ') + ').' : 'No heading levels are skipped.', 'Go down one level at a time: H2, then H3, then H4. This mainly helps people who use screen readers.');
 
-    const blank = d.links.filter((l) => l.kind === 'empty' || (!l.text && l.kind !== 'other')).length;
-    const weak = d.links.filter((l) => ['internal', 'external'].includes(l.kind) && WEAK.has(norm(l.text))).length;
+    const issues = d.links.map(linkIssue), weak = issues.filter((x) => x === 'Weak text').length, blank = issues.filter(Boolean).length - weak;
     if (d.links.length) add('anchors', 'Links', 'Link text', 'low', blank || weak ? 'warn' : 'pass', blank || weak ? [blank && n(blank, 'empty link'), weak && n(weak, 'link') + ' with weak text such as "read more"'].filter(Boolean).join(' and ') + '.' : 'Links have a target and clear text.', blank ? 'Give each link a real address and words that describe the page it opens.' : 'Use words that describe the page the link opens.');
 
     const ext = d.links.filter((l) => l.kind === 'external').length;
@@ -251,9 +273,11 @@
     if (!idx.ok) score = Math.min(score, 30);
     const lost = (c) => c.weight * (1 - VALUE[c.status]);
     const top = scored.filter((c) => c.status !== 'pass').sort((a, b) => lost(b) - lost(a) || b.weight - a.weight).slice(0, 5);
-    return { score, checks: out, top, index: idx };
+    // When only low priority checks are left, there is nothing to fix first.
+    const topTitle = !top.length ? 'Nothing to fix' : top.every((c) => c.level === 'low') ? 'Small improvements' : 'Fix these first';
+    return { score, checks: out, top, topTitle, index: idx };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, shortUrl, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
 })(typeof self !== 'undefined' ? self : this);
