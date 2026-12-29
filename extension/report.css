@@ -39,4 +39,4 @@ h3{font-size:14px;margin:16px 0 4px;break-after:avoid}
 @page{size:A4;margin:14mm 15mm}
 @media print{body{background:#fff}.bar{display:none}main{margin:0;padding:0;max-width:none;zoom:var(--fit,1)}}
 .measure main{margin:0;padding:0;max-width:none;width:680px}
-tbody tr:nth-last-child(-n+2){break-before:avoid}
+tbody tr:nth-child(2),tbody tr:nth-last-child(-n+2){break-before:avoid}

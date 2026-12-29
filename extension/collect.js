@@ -44,7 +44,9 @@
   function rootOf(doc) {
     const mains = doc.querySelectorAll('main,[role=main]');
     const articles = doc.querySelectorAll('article');
-    const pick = mains.length === 1 ? mains[0] : (!mains.length && articles.length === 1 ? articles[0] : null);
+    // Some pages have one <main> inside another by mistake. Then the outer one is the real one.
+    const outer = [...mains].filter((m) => !m.parentElement.closest('main,[role=main]'));
+    const pick = outer.length === 1 ? outer[0] : (!mains.length && articles.length === 1 ? articles[0] : null);
     return pick && wordsOf(textOf(pick)).length >= 50 ? pick : doc.body;
   }
   function metas(doc, name) {
@@ -91,8 +93,8 @@
   const bare = (h) => h.replace(/^www\./, '');
   const here = bare(location.hostname);
   // Many sites use links without an address as buttons, such as a menu icon, "Go to top" or a language flag.
-  const BUTTON = /menu|toggle|scroll|top\b|close|open|slide|prev|next|tab\b|tabs|accordion|collapse|dropdown|popup|modal|share|print|lang|translat|flag|cart|search|filter|cookie|consent/i;
-  const isButton = (a) => a.matches('[role=button],[role=tab],[role=menuitem],[onclick],[aria-expanded],[aria-controls],[aria-haspopup],[data-toggle],[data-bs-toggle]') ||
+  const BUTTON = /menu|toggle|scroll|top\b|close|open|slide|prev|next|tab\b|tabs|accordion|collapse|dropdown|popup|modal|share|print|lang|translat|flag|cart|search|filter|cookie|consent|more-desc|load-more|show-more|nav-link|gallery|lightbox|zoom|enlarge|expand|wishlist|compare|quick-?view|review|stock/i;
+  const isButton = (a) => /^\s*javascript:/i.test(a.getAttribute('href')) || a.matches('[role=button],[role=tab],[role=menuitem],[onclick],[aria-expanded],[aria-controls],[aria-haspopup],[data-toggle],[data-bs-toggle]') ||
     BUTTON.test(a.id + ' ' + (a.getAttribute('class') || '')) || !root.contains(a) || !!a.closest('nav,footer,[role=navigation]') || !!(a.closest('header') && !a.closest('main,article'));
   const links = [...document.querySelectorAll('a[href]')].filter((a) => a.namespaceURI === 'http://www.w3.org/1999/xhtml' && real(a)).map((a) => {
     const raw = a.getAttribute('href').trim();
@@ -116,15 +118,20 @@
 
   const images = [...document.querySelectorAll('img')].filter(real).map((img) => {
     const box = img.getBoundingClientRect();
-    const src = img.currentSrc || img.src || img.getAttribute('data-src') || '';
+    let src = img.currentSrc || img.src || '';
+    // Some sites show a placeholder first and keep the real address in a data attribute.
+    const file = src.startsWith('data:') ? '' : src.split(/[?#]/)[0].split('/').pop();
+    const later = [...img.attributes].filter((x) => x.name.startsWith('data-')).map((x) => x.value.trim().split(/[\s,]+/)[0]).find((v) => /\.(jpe?g|png|webp|avif|gif|svg)([?#]|$)/i.test(v));
+    const holder = !!later && abs(later) !== src && (!file || /lazy|load|blank|placeholder|spacer|transparent|pixel|1x1/i.test(file));
+    if (holder || !src) src = later ? abs(later) : img.getAttribute('data-src') || '';
     const svg = /\.svg(\?|#|$)/i.test(src) || src.startsWith('data:image/svg');
     return { src: src.slice(0, 600), alt: img.getAttribute('alt'),
       decorative: ['presentation', 'none'].includes(img.getAttribute('role')) || !!img.closest('[aria-hidden=true]') || !!img.getAttribute('aria-label'),
       // Lazy images load only when they come near the screen, so their size is unknown until then.
-      waiting: box.width > 0 && ((img.loading === 'lazy' && !img.complete) || ((!img.src || img.src.startsWith('data:')) && img.matches('[data-src],[data-srcset],[data-lazy-src],[data-lazy-srcset]'))),
-      w: img.naturalWidth, h: img.naturalHeight, shown: Math.round(box.width),
-      broken: !!(img.getAttribute('src') || img.currentSrc) && !svg && img.complete && img.naturalWidth === 0,
-      big: !svg && box.width > 0 && img.naturalWidth >= box.width * 3 && img.naturalWidth - box.width >= 400 };
+      waiting: box.width > 0 && (holder || (img.loading === 'lazy' && !img.complete)),
+      w: holder ? 0 : img.naturalWidth, h: holder ? 0 : img.naturalHeight, shown: Math.round(box.width),
+      broken: !holder && !!(img.getAttribute('src') || img.currentSrc) && !svg && img.complete && img.naturalWidth === 0,
+      big: !holder && !svg && box.width > 0 && img.naturalWidth >= box.width * 3 && img.naturalWidth - box.width >= 400 };
   }).filter((i) => i.src && !(i.w === 1 && i.h === 1));
 
   const schema = { types: [], errors: [] };

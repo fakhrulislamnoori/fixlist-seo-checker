@@ -63,11 +63,11 @@ test('top phrases stay inside a block, skip filler words and count correctly', (
 test('CSV cells are quoted and cannot run as formulas', () => {
   assert.equal(C.toCsv([['a "b" c', '=1+1', null, 5]]), '\ufeff"a ""b"" c","' + "'" + '=1+1","","5"');
 });
-test('a button link is fine with text, but not without it', () => {
+test('button links are never reported, links without an address are', () => {
   const link = (kind, text) => ({ href: '#', hint: '', text, kind, nofollow: false, content: false });
   const run = (...l) => C.runChecks({ ...base(), links: [...base().links, ...l] }).checks.find((c) => c.id === 'anchors');
   assert.equal(run(link('button', 'Go to top')).status, 'pass');
-  assert.equal(run(link('button', '')).status, 'warn');
+  assert.equal(run(link('button', '')).status, 'pass');
   assert.equal(run(link('empty', 'Our guide')).status, 'warn');
   assert.match(run(link('empty', 'Our guide')).fix, /real address/);
   assert.doesNotMatch(run(link('internal', 'Read more')).fix, /real address/);
@@ -93,7 +93,7 @@ test('only low priority problems are called small improvements', () => {
 test('report addresses are short and have no tracking parts', () => {
   assert.equal(C.shortUrl('https://www.google.com/search?q=Example+Co&biw=1920&bih=937&sxsrf=ALiC'), 'google.com/search?q=Example+Co');
   assert.equal(C.shortUrl('https://example.com/a/?id=5&utm_source=x'), 'example.com/a/?id=5');
-  assert.equal(C.shortUrl('(empty)'), '(empty)'); assert.equal(C.shortUrl('https://example.com/' + 'a'.repeat(200)).length, 100);
+  assert.equal(C.shortUrl('(empty)'), '(empty)'); assert.equal(C.shortUrl('https://example.com/' + 'a'.repeat(200)).length, 85);
 });
 test('close keyword matches: filler words and short forms', () => {
   const m = C.matchKeyword;

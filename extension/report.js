@@ -61,7 +61,7 @@ function fitPages(page) {
     page.querySelectorAll('header,h1,h2,h3,section,p,li,tr').forEach((e) => {
       if (e.parentElement.closest('header,section,p,li')) return;
       const r = e.getBoundingClientRect(), head = !!e.closest('thead');
-      const near = e.matches('.fine') || (e.localName === 'tr' && !head && [...e.parentElement.children].indexOf(e) >= e.parentElement.children.length - 2);
+      const near = e.matches('.fine') || (e.localName === 'tr' && !head && e.matches(':nth-child(2),:nth-last-child(-n+2)'));
       const last = groups[groups.length - 1];
       if (last && (glue || near)) last.bottom = r.bottom;
       else groups.push({ top: r.top, bottom: r.bottom, head: e.localName === 'tr' && !head ? e.closest('table').querySelector('thead') : null });

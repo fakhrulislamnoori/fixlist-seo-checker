@@ -119,14 +119,14 @@
   }
 
   function linkIssue(l) {
-    if (l.widget) return '';
+    if (l.widget || l.kind === 'button') return '';
     if (l.kind === 'empty') return 'No address';
     if (!l.text && l.kind !== 'other') return 'No text';
     return ['internal', 'external'].includes(l.kind) && WEAK.has(norm(l.text)) ? 'Weak text' : '';
   }
   // A short address for reports: no protocol, no tracking parts. The link itself keeps the full address.
   const TRACK = /^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|yclid|mc_[ce]id|_ga|_gl|srsltid|biw|bih|sxsrf|sca_\w+|ei|ved|uact|oq|aqs|gs_\w+|sclient|sourceid|ie|rlz|stick|dpr)$/i;
-  function shortUrl(u, max = 100) {
+  function shortUrl(u, max = 85) {
     let s = u;
     try {
       const x = new URL(u);
