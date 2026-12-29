@@ -270,7 +270,7 @@ function evidence() {
     group('Images without alt text', img.filter((i) => i.alt === null && !i.decorative).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Broken images', img.filter((i) => i.broken).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Oversized images', img.filter((i) => i.big).map((i) => ({ text: name(i), note: i.w + ' px wide, shown at ' + i.shown + ' px', url: url(i.src) }))),
-    group('Empty links', issue('No address', 'No text').map((l) => ({ text: l.text || '(no text)', note: [l.kind === 'empty' ? 'Address: ' + shortUrl(l.href) : shortUrl(l.href), l.hint && 'Find it: ' + l.hint].filter(Boolean).join(', ') }))),
+    group('Links without text or address', issue('No address', 'No text').map((l) => ({ text: l.text || '(no text)', note: [l.kind === 'empty' ? 'Address: ' + shortUrl(l.href) : shortUrl(l.href), l.hint && 'Find it: ' + l.hint].filter(Boolean).join(', ') }))),
     group('Links with weak text', issue('Weak text').map((l) => ({ text: l.text, note: shortUrl(l.href), url: url(l.href) }))),
     group('Schema errors', data.schema.errors.map((e) => ({ text: e, note: '' })))
   ].filter((g) => g.items.length);

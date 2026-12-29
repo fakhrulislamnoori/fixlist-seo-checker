@@ -70,6 +70,8 @@ test('button links are never reported, links without an address are', () => {
   assert.equal(run(link('button', '')).status, 'pass');
   assert.equal(run(link('empty', 'Our guide')).status, 'warn');
   assert.match(run(link('empty', 'Our guide')).fix, /real address/);
+  assert.equal(run(link('external', ''), link('internal', 'Read more')).found, '1 link without text, 1 link with weak text such as "read more".');
+  assert.match(run(link('external', '')).fix, /^Add text or an aria-label/);
   assert.doesNotMatch(run(link('internal', 'Read more')).fix, /real address/);
 });
 test('links in review widgets are not reported', () => {

@@ -215,8 +215,12 @@
     d.headings.forEach((h) => { if (prev && h.level > prev + 1) jumps.push('H' + prev + ' to H' + h.level); prev = h.level; });
     if (d.headings.length) add('order', 'Content', 'Heading order', 'low', jumps.length ? 'warn' : 'pass', jumps.length ? 'Levels are skipped ' + n(jumps.length, 'time') + ' (' + [...new Set(jumps)].slice(0, 3).join(', ') + ').' : 'No heading levels are skipped.', 'Go down one level at a time: H2, then H3, then H4. This mainly helps people who use screen readers.');
 
-    const issues = d.links.map(linkIssue), weak = issues.filter((x) => x === 'Weak text').length, blank = issues.filter(Boolean).length - weak;
-    if (d.links.length) add('anchors', 'Links', 'Link text', blank + weak >= 10 ? 'medium' : 'low', blank || weak ? 'warn' : 'pass', blank || weak ? [blank && n(blank, 'empty link'), weak && n(weak, 'link') + ' with weak text such as "read more"'].filter(Boolean).join(' and ') + '.' : 'Links have a target and clear text.', blank ? 'Give each link a real address and words that describe the page it opens.' : 'Use words that describe the page the link opens.');
+    const issues = d.links.map(linkIssue), many = (x) => issues.filter((y) => y === x).length;
+    const weak = many('Weak text'), noText = many('No text'), noAddress = many('No address'), linkCount = weak + noText + noAddress;
+    const parts = [noText && n(noText, 'link') + ' without text', noAddress && n(noAddress, 'link') + ' without an address', weak && n(weak, 'link') + ' with weak text such as "read more"'].filter(Boolean);
+    const linkFix = [noAddress && 'Give each link a real address.', noText && 'Add text or an aria-label, so people and Google know where the link goes.', weak && 'Use words that describe the page the link opens.'].filter(Boolean).join(' ');
+    if (d.links.length) add('anchors', 'Links', 'Link text', linkCount >= 10 ? 'medium' : 'low', linkCount ? 'warn' : 'pass',
+      linkCount ? parts.join(', ') + '.' : 'Links have a target and clear text.', linkFix);
 
     const ext = d.links.filter((l) => l.kind === 'external').length;
     add('external', 'Links', 'External links', 'low', ext ? 'pass' : 'warn', ext ? n(ext, 'external link') + ' on the page.' : 'The page has no external links.', 'Link to one trusted source, such as an official website, where it helps the reader.');
