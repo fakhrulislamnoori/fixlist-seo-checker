@@ -145,10 +145,10 @@ function long(list, make, max = 100) {
 }
 const isWeb = (u) => /^https?:/i.test(u);
 const link = (u, text) => isWeb(u) ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, text || u) : h('span', {}, text || u);
-const imageIssue = (i) => [i.alt === null && !i.decorative && 'No alt text', i.broken && 'Broken', i.big && 'Oversized'].filter(Boolean).join(', ');
+const imageIssue = (i) => [i.alt === null && !i.decorative && 'No alt text', i.broken && 'Broken', i.big && 'Oversized', i.waiting && 'Not loaded'].filter(Boolean).join(', ');
 function imageRow(i) {
   const name = i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src;
-  const noAlt = i.alt === null && !i.decorative, bad = [i.broken && 'Broken', i.big && 'Oversized'].filter(Boolean).join(', ');
+  const noAlt = i.alt === null && !i.decorative, bad = [i.broken && 'Broken', i.big && 'Oversized', i.waiting && 'Not loaded'].filter(Boolean).join(', ');
   return h('li', {}, link(i.src, name),
     h('span', { class: noAlt ? 'alt warn' : 'alt' }, i.alt ? 'Alt: ' + i.alt : i.alt === null ? noAlt ? 'No alt text' : 'No alt text, marked as decoration' : 'Alt is empty'),
     h('span', { class: 'sub' }, (i.w ? i.w + ' × ' + i.h + ' px' : 'Size unknown') + (i.shown ? ', shown ' + i.shown + ' px wide' : '')),
