@@ -187,3 +187,11 @@ test('each link problem says what is wrong and how to fix it', () => {
   assert.equal(C.linkHelp({ ...l, kind: 'empty' }).type, 'No address');
   assert.equal(C.linkHelp({ ...l, text: 'Our roofing work' }), null);
 });
+
+test('schema values are written as readable lines', () => {
+  assert.equal(C.schemaValue({ '@type': 'PostalAddress', streetAddress: '12 Main St', addressLocality: 'Springfield' }), 'PostalAddress: streetAddress 12 Main St, addressLocality Springfield');
+  assert.equal(C.schemaValue({ '@id': 'https://example.com/#org' }), 'Linked to https://example.com/#org');
+  assert.equal(C.schemaValue(['Monday', 'Tuesday']), 'Monday; Tuesday');
+  assert.equal(C.schemaValue([{ '@type': 'Question', name: 'How long?', acceptedAnswer: { '@type': 'Answer', text: '<p>Two days.</p>' } }]), 'Question: How long?, acceptedAnswer Answer: text Two days.');
+  assert.equal(C.shareImage(1200, 630).status, 'pass'); assert.equal(C.shareImage(300, 300).status, 'warn');
+});

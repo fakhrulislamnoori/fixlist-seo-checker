@@ -134,6 +134,22 @@
   }
   // Twice the shown width keeps an image sharp on phones and good screens.
   const goodWidth = (i) => Math.ceil(i.shown * 2 / 10) * 10;
+  // What to say about the real size of a sharing image.
+  function shareImage(w, h) {
+    const small = w < 600 || h < 315, off = Math.abs(w / h - 1.91) > 0.25;
+    return { status: small || w < 1200 || off ? 'warn' : 'pass', text: 'The image is ' + w + ' × ' + h + ' px. ' + (small ? 'It is too small for a large preview. Use 1200 × 630 px.' : off ? 'Parts of it get cut off. The best size is 1200 × 630 px.' : w < 1200 ? 'It works, but 1200 × 630 px looks sharper.' : 'That is a good size.') };
+  }
+  // Turns a schema value into one readable line for the report.
+  function schemaValue(v, depth = 0) {
+    if (v === null || v === undefined) return '';
+    if (typeof v !== 'object') return String(v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (Array.isArray(v)) { const all = v.map((x) => schemaValue(x, depth)).filter(Boolean); return all.slice(0, 12).join(depth ? ', ' : '; ') + (all.length > 12 ? ' and ' + (all.length - 12) + ' more' : ''); }
+    const keys = Object.keys(v).filter((k) => !k.startsWith('@')), type = [].concat(v['@type'] || []).map((t) => String(t).split(/[/#]/).pop()).join(', ');
+    if ('@value' in v) return schemaValue(v['@value'], depth);
+    if (!keys.length) return v['@id'] ? 'Linked to ' + v['@id'] : type;
+    if (depth > 1) return schemaValue(v.name || v.headline || type, depth);
+    return (type ? type + ': ' : '') + keys.map((k) => { const x = schemaValue(v[k], depth + 1); return x && (k === 'name' ? x : k + ' ' + x); }).filter(Boolean).join(', ');
+  }
   // A short address for reports: no protocol, no tracking parts. The link itself keeps the full address.
   const TRACK = /^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|yclid|mc_[ce]id|_ga|_gl|srsltid|biw|bih|sxsrf|sca_\w+|ei|ved|uact|oq|aqs|gs_\w+|sclient|sourceid|ie|rlz|stick|dpr)$/i;
   function shortUrl(u, max = 85) {
@@ -213,7 +229,7 @@
     const agree = L.phone.schema && phones.length ? phones.some((p) => samePhone(p, L.phone.schema)) : null;
     const rows = [
       { id: 'name', label: 'Name', value: L.name.schema, where: where(page.name, L.name.schema) },
-      { id: 'phone', label: 'Phone', value: L.phone.schema || page.phone, where: where(page.phone, L.phone.schema), clickable: L.phone.links.length > 0 },
+      { id: 'phone', label: 'Phone', value: L.phone.schema || page.phone, where: where(page.phone && !(L.phone.schema && agree === false), L.phone.schema), clickable: L.phone.links.length > 0 },
       { id: 'address', label: 'Address', value: L.address.schema || L.address.found, where: where(page.address, L.address.schema) },
       { id: 'email', label: 'Email', value: L.email.schema || page.email, where: where(page.email, L.email.schema) },
       { id: 'hours', label: 'Hours', value: L.hours.schema || L.hours.page, where: where(page.hours, L.hours.schema) }
@@ -396,13 +412,14 @@
     let score = Math.round(scored.reduce((a, c) => a + c.weight * VALUE[c.status], 0) / scored.reduce((a, c) => a + c.weight, 0) * 100);
     if (!idx.ok) score = Math.min(score, 30);
     const lost = (c) => c.weight * (1 - VALUE[c.status]);
-    const top = scored.filter((c) => c.status !== 'pass').sort((a, b) => lost(b) - lost(a) || b.weight - a.weight).slice(0, 5);
+    const fixes = scored.filter((c) => c.status !== 'pass').sort((a, b) => lost(b) - lost(a) || b.weight - a.weight);
     // Without a real problem or a high priority warning, there is nothing to fix first.
     const serious = (c) => c.level === 'critical' || c.level === 'high' || (c.level === 'medium' && c.status === 'fail');
+    const top = fixes.slice(0, 5), more = fixes.slice(5);
     const topTitle = !top.length ? 'Nothing to fix' : top.some(serious) ? 'Fix these first' : 'Small improvements';
-    return { score, checks: out, top, topTitle, index: idx, local };
+    return { score, checks: out, top, more, topTitle, index: idx, local };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, goodWidth, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
 })(typeof self !== 'undefined' ? self : this);

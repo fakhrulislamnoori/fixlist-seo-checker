@@ -4,6 +4,80 @@ const table = (cls, head, rows) => { const t = h('table', cls, h('thead', '', h(
 
 // The client does not have FixList, so leave out hints about its tabs.
 const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
+const anchor = (text, url) => url ? Object.assign(h('a', '', text), { href: url, target: '_blank', rel: 'noopener' }) : text;
+
+// The second half: everything FixList found on the page.
+function addDetails(page, r, host, fact) {
+  const F = r.full, head = (t) => page.append(h('h2', '', t)), sub = (t) => page.append(h('h3', '', t)), say = (t) => page.append(h('p', 'found small', t));
+  const facts = (rows, cls = 'facts') => page.append(h('table', cls, h('tbody', '', rows)));
+  const rest = (g) => { if (g.more) page.append(h('p', 'found more', 'And ' + g.more + ' more. The CSV file from FixList has the full list.')); };
+  const times = (x) => x.times > 1 && ' × ' + x.times;
+  page.append(h('h1', 'part', 'Full details'), h('p', 'meta', 'Everything FixList found on this page.'));
+
+  const S = F.social, title = S['og:title'] || r.title, desc = S['og:description'] || r.description, pic = S['og:image'];
+  head('Social sharing (Open Graph and X)');
+  const note = h('p', 'found small', pic ? '' : 'No sharing image is set (og:image). Add one of 1200 × 630 px.'), box = h('div', 'pic', 'No image');
+  if (/^https?:/i.test(pic || '')) {
+    const img = Object.assign(new Image(), { alt: '', referrerPolicy: 'no-referrer' });
+    img.onload = () => { const x = FixListChecks.shareImage(img.naturalWidth, img.naturalHeight); note.textContent = x.text; };
+    img.onerror = () => { box.replaceChildren('The image did not load'); note.textContent = 'The sharing image did not load.'; };
+    img.src = pic;
+    box.replaceChildren(img);
+  }
+  page.append(h('section', 'card', box, h('div', 'in', h('small', '', host), h('strong', '', title || 'No title'), h('p', '', desc))), note);
+  facts(['og:title', 'og:description', 'og:image', 'og:type', 'og:url', 'og:site_name', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image'].map((k) => fact(k, S[k] || h('span', 'found', 'Not set'))), 'facts wide');
+
+  head('Schema (' + F.schema.length + ')');
+  F.schemaErrors.forEach((e) => page.append(h('p', 'fail', 'Code error: ' + e)));
+  if (!F.schema.length) say('No schema was found. It is optional, but it can help you get rich results.');
+  F.schema.forEach((x) => {
+    sub(x.types + (x.name ? ': ' + x.name : ''));
+    page.append(h('p', 'small ' + (x.missing.length ? 'fail' : x.rule ? 'pass' : 'info'), x.missing.length ? 'Missing required fields: ' + x.missing.join(', ') : x.rule ? 'No required fields are missing.' : 'Google has no fixed fields for this type.'));
+    if (x.optional.length) say('Optional fields you could add: ' + x.optional.join(', '));
+    if (x.note) say(x.note);
+    facts(x.fields.map(([k, v]) => fact(k, v || 'Empty')), 'facts wide');
+  });
+
+  head('Heading outline (' + F.headings.length + ')');
+  if (!F.headings.length) say('No headings were found.');
+  page.append(h('ul', 'where outline', F.headings.map((x) => { const li = h('li', '', h('b', '', 'H' + x.level), x.text); li.style.paddingLeft = (x.level - 1) * 16 + 'px'; return li; })));
+
+  if (F.phrases.some((l) => l.length)) {
+    head('Most used phrases');
+    const [a, b] = F.phrases, cell = (p) => p ? [h('td', '', p.phrase), h('td', '', String(p.count))] : [h('td', ''), h('td', '')];
+    page.append(table('phrases', ['Two words', 'Times', 'Three words', 'Times'], Array.from({ length: Math.max(a.length, b.length) }, (_, i) => h('tr', '', cell(a[i]), cell(b[i])))));
+  }
+
+  if (F.speed) {
+    head('Speed details');
+    const it = F.speed.item, B = F.speed.blocking;
+    facts([it ? fact('Biggest item (LCP)', it.src ? anchor(FixListChecks.shortUrl(it.src), it.src) : it.text ? '"' + it.text + '"' : it.tag) : '', fact('Files that hold up the page', B.length ? String(B.length) : 'None')].filter(Boolean), 'facts wide');
+    if (B.length) page.append(h('ul', 'where', B.map((x) => h('li', '', h('b', '', x.type === 'CSS' ? 'CSS ' : 'JS '), anchor(x.short, x.url)))));
+  }
+
+  const shop = [F.map && fact('Map', F.map), F.review && fact('Google review link', anchor(FixListChecks.shortUrl(F.review), F.review)), ...F.profiles.map((x) => fact(x.name, anchor(FixListChecks.shortUrl(x.url), x.url))), F.area.length && fact('Area served', F.area.join(', '))].filter(Boolean);
+  if (shop.length) { head('Profiles and map'); facts(shop, 'facts wide'); }
+
+  head('Technical tags');
+  facts(F.tags.map(([k, v]) => fact(k, v)), 'facts wide');
+
+  const links = (t, g) => {
+    if (!g.total) return;
+    sub(t + ' (' + g.total + (g.unique < g.total ? ', ' + g.unique + (g.unique === 1 ? ' address' : ' different addresses') : '') + ')');
+    page.append(table('links', ['Link text', 'Opens'], g.items.map((x) => h('tr', '', h('td', '', x.text, times(x)), h('td', '', anchor(x.short, x.url), x.nofollow && h('span', 'found', ' nofollow'))))));
+    rest(g);
+  };
+  head('Links');
+  say('Nofollow links: ' + F.links.nofollow + '. Internal links outside the main content, such as the menu and footer: ' + F.links.menu + '. They are counted, but not listed here.');
+  links('External links', F.links.outside);
+  links('Internal links in the main content', F.links.inside);
+
+  if (F.images.total) {
+    head('All images (' + F.images.total + ')');
+    page.append(table('pics', ['Image', 'Alt text', 'Size in px'], F.images.items.map((x) => h('tr', '', h('td', '', anchor(x.name, x.url), times(x)), h('td', x.noAlt ? 'warn' : '', x.alt), h('td', '', x.size)))));
+    rest(F.images);
+  }
+}
 (async () => {
   const id = new URLSearchParams(location.search).get('id');
   const r = id && (await chrome.storage.session.get(id))[id];
@@ -34,6 +108,7 @@ const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
     fact('Headings', r.facts.levels.map((x, i) => 'H' + (i + 1) + ': ' + x).join('    ')),
     fact('Content', num(r.facts.words, 'word') + ', ' + num(r.facts.images, 'image') + ', ' + num(r.facts.internal + r.facts.external, 'link') + ' (' + r.facts.internal + ' internal, ' + r.facts.external + ' external)'))));
   if (r.top.length) page.append(h('h2', '', r.topTitle), h('ol', '', r.top.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', c.found), h('p', '', forClient(c.fix)))))));
+  if ((r.more || []).length) page.append(h('h2', '', 'Then fix these'), h('ol', 'next', r.more.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', c.found), h('p', '', forClient(c.fix)))))));
   const rows = [['Title', r.title, r.newTitle], ['Description', r.description, r.newDescription]].filter(([, a, z]) => z && a !== z);
   if (rows.length) page.append(h('h2', '', 'Suggested search snippet'), table('snip', ['', 'Current', 'Suggested'], rows.map(([k, a, z]) => h('tr', '', h('td', '', k), h('td', '', a || 'None'), h('td', '', z)))));
   if (r.local) {
@@ -43,19 +118,20 @@ const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
       r.local.spots.length ? fact('Location', r.local.spots.map((x) => x.name + ': ' + (x.found || 'missing')).join('    ')) : '')));
   }
   if (r.speed && r.speed.length) page.append(h('h2', '', 'Page speed'), h('table', 'facts speed', h('tbody', '', r.speed.map((x) => h('tr', '', h('td', '', x.name), h('td', x.status, x.value))))), h('p', 'found small', 'Measured on one computer during one visit. Good is up to 2.5 s for LCP, 0.1 for CLS, 1.8 s for FCP and 0.8 s for TTFB.'));
-  if (r.evidence.length) {
-    page.append(h('h2', '', 'Where to find the problems'));
-    r.evidence.forEach((g) => page.append(h('h3', '', g.title), h('ul', 'where', g.items.map((x) => {
-      const name = x.url ? Object.assign(h('a', '', x.text), { href: x.url, target: '_blank', rel: 'noopener' }) : x.text;
-      return h('li', '', name, x.times > 1 && ' × ' + x.times, x.note && h('span', 'found', x.note));
-    })), g.more ? h('p', 'found more', 'And ' + g.more + ' more. Open FixList on the page to see them all.') : ''));
-  }
   ['Snippet', 'Content', 'Images', 'Keyword', 'Links', 'Local', 'Technical'].forEach((area) => {
     const list = r.checks.filter((c) => c.area === area);
     if (list.length) page.append(h('h2', '', { Snippet: 'Title and description', Local: 'Local SEO', Technical: 'Technical SEO' }[area] || area), table('', ['Result', 'Check', 'What we found'], list.map((c) => h('tr', '', h('td', c.status, WORD[c.status]), h('td', '', c.name), h('td', '', c.found)))));
   });
+  if (r.evidence.length) {
+    page.append(h('h2', '', 'Where to find the problems'));
+    r.evidence.forEach((g) => page.append(h('h3', '', g.title), g.head ? table('sizes', g.head, g.items.map((x) => h('tr', '', h('td', '', anchor(x.text, x.url), x.times > 1 && ' × ' + x.times), x.cells.map((c) => h('td', '', c))))) : h('ul', 'where', g.items.map((x) => {
+      return h('li', '', anchor(x.text, x.url), x.times > 1 && ' × ' + x.times, x.note && h('span', 'found', x.note));
+    })), g.more ? h('p', 'found more', 'And ' + g.more + ' more. Open FixList on the page to see them all.') : ''));
+  }
+  if (r.full) addDetails(page, r, host, fact);
   page.append(h('p', 'fine', 'The score is a guide, not a Google score, and it does not predict rankings.' + (b.credit !== false ? ' Made with FixList.' : '')));
-  await Promise.all([...page.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+  // Do not wait forever for a slow picture.
+  await Promise.race([Promise.all([...page.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))), new Promise((ok) => setTimeout(ok, 8000))]);
   fitPages(page);
 })();
 // Counts the A4 pages, and prints a little smaller when only a few lines would be left on the last one.
@@ -71,12 +147,12 @@ function fitPages(page) {
       const near = e.matches('.fine') || (e.localName === 'tr' && !head && e.matches(':nth-child(2),:nth-last-child(-n+2)'));
       const last = groups[groups.length - 1];
       if (last && (glue || near)) last.bottom = r.bottom;
-      else groups.push({ top: r.top, bottom: r.bottom, head: e.localName === 'tr' && !head ? e.closest('table').querySelector('thead') : null });
+      else groups.push({ force: e.matches('.part'), top: r.top, bottom: r.bottom, head: e.localName === 'tr' && !head ? e.closest('table').querySelector('thead') : null });
       glue = head || /^h[23]$/.test(e.localName);
     });
     let pages = 1, start = groups[0].top, used = 0;
     groups.forEach((g) => {
-      if (g.bottom - start > PAGE) { pages++; start = g.top - (g.head ? g.head.getBoundingClientRect().height : 0); }
+      if (g.force || g.bottom - start > PAGE) { pages++; start = g.top - (g.head ? g.head.getBoundingClientRect().height : 0); }
       used = (g.bottom - start) / PAGE;
     });
     return { pages, used };

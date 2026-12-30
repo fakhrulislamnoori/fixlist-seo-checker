@@ -6,11 +6,11 @@ FixList checks web pages inside your own browser. It does not send your data to 
 
 ## What FixList reads
 
-When you click the FixList icon, it reads the page in your current tab: its address, text, headings, links, images, SEO tags, schema, public business details (such as the phone number and address shown on the page) and loading times. It uses this only to run the SEO checks and show you the results. The check runs in your own browser. To complete it, FixList asks that same website for the page, its robots.txt and its sitemap address. When you open the Social tab, FixList loads the page's sharing image from its web address to show the preview. Nothing is sent to the developer.
+When you click the FixList icon, it reads the page in your current tab: its address, text, headings, links, images, SEO tags, schema, public business details (such as the phone number and address shown on the page) and loading times. It uses this only to run the SEO checks and show you the results. The check runs in your own browser. To complete it, FixList asks that same website for the page, its robots.txt and its sitemap address. When you open the Social tab or a full report, FixList loads the page's sharing image from its web address to show the preview. Nothing is sent to the developer.
 
 ## What is saved
 
-- Your report details (name, website, logo and one setting) are saved in Chrome on your computer.
+- Your report details (name, website, logo and two settings) are saved in Chrome on your computer.
 - What you type (keyword, city, title, description, client name and note) and recent results used to open a report are kept only until you close Chrome.
 
 Remove the extension to delete everything.

@@ -91,7 +91,8 @@
     const states = performance.getEntriesByType('visibility-state');
     return {
       lcp: lcp ? Math.max(0, Math.round(lcp.startTime - start)) : null, cls: Math.round(cls * 1000) / 1000,
-      fcp: fcp ? Math.max(0, Math.round(fcp.startTime - start)) : null, ttfb: nav && nav.responseStart ? Math.max(0, Math.round(nav.responseStart - start)) : null,
+      fcp: fcp ? Math.max(0, Math.round(fcp.startTime - start)) : null, // Under 5 ms means that Chrome used a saved copy, so the server was not measured.
+      ttfb: nav && nav.responseStart - start >= 5 ? Math.max(0, Math.round(nav.responseStart - start)) : null,
       hidden: !!states.length && states[0].name === 'hidden' && !start,
       item: el ? { tag: el.localName, text: lcp.url ? '' : clean(el.textContent).slice(0, 90), src: (lcp.url || '').slice(0, 600), lazy: el.localName === 'img' && el.loading === 'lazy' } : null,
       blocking: performance.getEntriesByType('resource').filter((x) => x.renderBlockingStatus === 'blocking').map((x) => ({ src: x.name.slice(0, 300), type: /\.css([?#]|$)/i.test(x.name) || x.initiatorType === 'link' ? 'CSS' : 'JavaScript' })).slice(0, 60)

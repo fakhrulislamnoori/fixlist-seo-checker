@@ -254,20 +254,22 @@ function renderLinks() {
 }
 const pair = (k, v) => h('li', {}, h('b', {}, k), h('span', { class: 'sub' }, v || 'Not set'));
 const google = (text, u) => h('button', { type: 'button', onclick: () => chrome.tabs.create({ url: u + encodeURIComponent(data.url) }) }, text);
+const tagDetails = () => {
+  const rt = data.robotsTxt;
+  return [['Canonical', data.canonicals.join(', ')], ['Robots tag', data.robots.join(', ') || 'Not set, so indexing is allowed'], ['X-Robots-Tag header', data.xRobots],
+    ['robots.txt', !rt ? 'Could not be read' : rt.body ? 'Found' : rt.status >= 500 ? 'Server error ' + rt.status : 'Not found, so nothing is blocked'], ['Sitemap', data.sitemaps.join(', ') || 'Not found'],
+    ['Page language', data.lang], ['Viewport', data.viewport], ...data.hreflang.map((x) => ['hreflang ' + x.lang, x.href])].map(([k, v]) => [k, v || 'Not set']);
+};
 function renderTech() {
   const tech = ['index', 'canonical', 'https', 'viewport', 'js', 'sitemap', 'lang', 'hreflang'].map((id) => result.checks.find((c) => c.id === id)).filter(Boolean);
-  const rt = data.robotsTxt;
   $('p-tech').replaceChildren(h('h2', {}, 'Technical checks'), h('div', {}, tech.map(item)),
-    h('h2', {}, 'Tag details'), h('ul', { class: 'list' },
-      pair('Canonical', data.canonicals.join(', ')), pair('Robots tag', data.robots.join(', ') || 'Not set, so indexing is allowed'), pair('X-Robots-Tag header', data.xRobots),
-      pair('robots.txt', !rt ? 'Could not be read' : rt.body ? 'Found' : rt.status >= 500 ? 'Server error ' + rt.status : 'Not found, so nothing is blocked'), pair('Sitemap', data.sitemaps.join(', ') || 'Not found'),
-      ...data.hreflang.map((x) => pair('hreflang ' + x.lang, x.href))));
+    h('h2', {}, 'Tag details'), h('ul', { class: 'list' }, tagDetails().map(([k, v]) => pair(k, v))));
 }
 
 // ---------- Speed ----------
 const METRICS = [['lcp', 'Largest Contentful Paint (LCP)', 'When the biggest item on the first screen appeared.'], ['cls', 'Cumulative Layout Shift (CLS)', 'How much the page jumped around.'], ['fcp', 'First Contentful Paint (FCP)', 'When the first text or image appeared.'], ['ttfb', 'Server response (TTFB)', 'How long the server took to answer.']];
 const SAY = { lcp: ['2.5 s', '4 s'], cls: ['0.1', '0.25'], fcp: ['1.8 s', '3 s'], ttfb: ['0.8 s', '1.8 s'] };
-const speedText = (k, v) => v === null || v === undefined ? 'Not measured' : k === 'cls' ? String(Math.round(v * 100) / 100) : (v / 1000).toFixed(v < 1000 ? 2 : 1) + ' s';
+const speedText = (k, v) => v === null || v === undefined ? k === 'ttfb' ? 'Not measured, because Chrome used a saved copy' : 'Not measured' : k === 'cls' ? String(Math.round(v * 100) / 100) : (v / 1000).toFixed(v < 1000 ? 2 : 1) + ' s';
 function renderSpeed() {
   const S = data.speed, limit = { lcp: [2500, 4000], cls: [0.1, 0.25], fcp: [1800, 3000], ttfb: [800, 1800] };
   const row = ([k, name, what]) => {
@@ -344,8 +346,8 @@ function renderSocial() {
     if (!fb.i) return note.replaceChildren(icon('warn'), ' No sharing image is set (og:image). Add one of 1200 × 630 px.');
     if (!z) return note.replaceChildren('Checking the image size…');
     if (!z.w) return note.replaceChildren(icon('fail'), ' The sharing image did not load.');
-    const small = z.w < 600 || z.h < 315, off = Math.abs(z.w / z.h - 1.91) > 0.25;
-    note.replaceChildren(icon(small || z.w < 1200 || off ? 'warn' : 'pass'), ' The image is ' + z.w + ' × ' + z.h + ' px. ' + (small ? 'It is too small for a large preview. Use 1200 × 630 px.' : off ? 'Parts of it get cut off. The best size is 1200 × 630 px.' : z.w < 1200 ? 'It works, but 1200 × 630 px looks sharper.' : 'That is a good size.'));
+    const say = C.shareImage(z.w, z.h);
+    note.replaceChildren(icon(say.status), ' ' + say.text);
   };
   const card = (o) => {
     const pic = h('div', { class: 'pic' }, 'No image');
@@ -368,11 +370,11 @@ function renderSocial() {
 function loadPics() { $('p-social').querySelectorAll('img[data-src]').forEach((i) => { i.src = i.dataset.src; delete i.dataset.src; }); }
 
 // ---------- Report ----------
-function readBrand() { return { name: $('r-name').value.trim(), site: $('r-site').value.trim(), credit: $('r-credit').checked, logo: brand.logo || '' }; }
+function readBrand() { return { name: $('r-name').value.trim(), site: $('r-site').value.trim(), credit: $('r-credit').checked, full: $('r-full').checked, logo: brand.logo || '' }; }
 async function saveBrand() { brand = readBrand(); try { await chrome.storage.local.set({ brand }); } catch { toast('Your details could not be saved.'); } }
 function showLogo() { $('logo-now').hidden = !brand.logo; if (brand.logo) $('logo-img').src = brand.logo; }
 // Save on every key press, because a pop-up can close before a field loses focus.
-['r-name', 'r-site', 'r-credit'].forEach((id) => $(id).addEventListener('input', saveBrand));
+['r-name', 'r-site', 'r-credit', 'r-full'].forEach((id) => $(id).addEventListener('input', saveBrand));
 $('r-logo').addEventListener('change', () => {
   const f = $('r-logo').files[0];
   if (!f) return;
@@ -387,11 +389,11 @@ const { shortUrl } = C;
 function evidence() {
   const name = (i) => i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src;
   const url = (u) => isWeb(u) ? u : '';
-  const group = (title, list) => {
+  const group = (title, list, head) => {
     const map = new Map();
-    list.forEach((x) => { const k = x.text + '|' + x.note + '|' + (x.url || ''); if (map.has(k)) map.get(k).times++; else map.set(k, { ...x, times: 1 }); });
+    list.forEach((x) => { const k = x.text + '|' + x.note + '|' + (x.url || '') + '|' + (x.cells || ''); if (map.has(k)) map.get(k).times++; else map.set(k, { ...x, times: 1 }); });
     const all = [...map.values()];
-    return { title: title + ' (' + list.length + ')', items: all.slice(0, 300), more: Math.max(0, all.length - 300) };
+    return { head, title: title + ' (' + list.length + ')', items: all.slice(0, 300), more: Math.max(0, all.length - 300) };
   };
   const img = data.images, L = data.links;
   const issue = (...names) => L.filter((l) => names.includes(C.linkIssue(l)));
@@ -404,13 +406,55 @@ function evidence() {
     group('Skipped heading levels', skips),
     group('Images without alt text', img.filter((i) => i.alt === null && !i.decorative).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Broken images', img.filter((i) => i.broken).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
-    group('Oversized images', img.filter((i) => i.big).map((i) => ({ text: name(i), note: i.w + ' px wide, shown at ' + i.shown + ' px. Better: about ' + C.goodWidth(i) + ' px', url: url(i.src) }))),
+    group('Oversized images', img.filter((i) => i.big).map((i) => ({ text: name(i), note: '', cells: [i.w + ' px', i.shown + ' px', 'about ' + C.goodWidth(i) + ' px'], url: url(i.src) })), ['Image', 'Width now', 'Shown at', 'Better width']),
     group('Images without width and height', img.filter((i) => i.noSize).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Links without text or address', issue('No address', 'No text').map((l) => ({ text: l.text || '(no text)', note: [l.kind === 'empty' ? 'Address: ' + shortUrl(l.href) : shortUrl(l.href), l.hint && 'Find it: ' + l.hint].filter(Boolean).join(', ') }))),
     group('Links with weak text', issue('Weak text').map((l) => ({ text: l.text, note: shortUrl(l.href), url: url(l.href) }))),
     group('Schema errors', data.schema.errors.map((e) => ({ text: e, note: '' }))),
     group('Schema with missing required fields', C.schemaReport(data.schema.items).filter((x) => x.missing.length).map((x) => ({ text: x.types.join(', ') + (x.name ? ': ' + x.name : ''), note: 'Missing: ' + x.missing.join(', ') })))
   ].filter((g) => g.items.length);
+}
+// Everything FixList found on the page, for the second half of the report.
+function details() {
+  const L = data.links, S = data.speed, web = (k) => L.filter((l) => l.kind === k), loc = data.local;
+  // The same link or image often appears many times, so list it once with a count.
+  const once = (list, key, max) => {
+    const map = new Map();
+    list.forEach((x) => { const k = key(x); if (map.has(k)) map.get(k).times++; else map.set(k, { ...x, times: 1 }); });
+    const all = [...map.values()];
+    return { total: list.length, items: all.slice(0, max), more: Math.max(0, all.length - max) };
+  };
+  // One row for each address, with all the texts that link to it. Internal links do not need the domain.
+  const byAddress = (list, max, own) => {
+    const map = new Map();
+    list.forEach((l) => {
+      const k = l.href.split('#')[0] || l.href, x = map.get(k) || { texts: [], url: isWeb(k) ? k : '', short: own ? C.shortUrl(k, 200).replace(/^[^/]+(?=\/)/, '') : C.shortUrl(k), nofollow: true, times: 0 };
+      const t = l.text || '(no text)';
+      if (!x.texts.includes(t)) x.texts.push(t);
+      if (!l.nofollow) x.nofollow = false;
+      x.times++;
+      map.set(k, x);
+    });
+    const all = [...map.values()].map(({ texts, ...x }) => ({ ...x, text: texts.slice(0, 4).join(' | ') + (texts.length > 4 ? ' and ' + (texts.length - 4) + ' more' : '') }));
+    return { total: list.length, unique: all.length, items: all.slice(0, max), more: Math.max(0, all.length - max) };
+  };
+  const inText = web('internal').filter((l) => l.content);
+  return {
+    headings: data.headings.slice(0, 400).map((x) => ({ level: x.level, text: x.text || '(empty)' })),
+    phrases: [C.topPhrases(data.text, 2), C.topPhrases(data.text, 3)],
+    images: once(data.images.map((i) => ({ name: i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src, url: isWeb(i.src) ? i.src : '', alt: i.alt ? i.alt : i.alt === null && !i.decorative ? 'No alt text' : 'Empty (decoration)', noAlt: i.alt === null && !i.decorative, size: i.w ? i.w + ' × ' + i.h : 'Unknown' })), (x) => x.url + '|' + x.alt, 300),
+    links: { inside: byAddress(inText, 200, true), outside: byAddress(web('external'), 200), menu: web('internal').length - inText.length, nofollow: L.filter((l) => l.nofollow && ['internal', 'external'].includes(l.kind)).length },
+    schema: C.schemaReport(data.schema.items).slice(0, 40).map((x) => {
+      let fields;
+      try { fields = Object.entries(JSON.parse(x.json)).filter(([k]) => x.props.includes(k)).map(([k, v]) => { const t = C.schemaValue(v); return [k, t.length > 420 ? t.slice(0, 420) + '…' : t]; }); } catch { fields = [['Fields', x.props.join(', ')]]; }
+      return { types: x.types.join(', '), name: x.name, rule: !!x.rule, missing: x.missing, optional: x.optional, note: x.note, fields };
+    }),
+    schemaErrors: data.schema.errors,
+    social: data.social,
+    speed: S && !S.hidden && !data.moved ? { item: S.item, blocking: S.blocking.slice(0, 60).map((x) => ({ type: x.type, url: isWeb(x.src) ? x.src : '', short: C.shortUrl(x.src) })) } : null,
+    profiles: loc.profiles.map((x) => ({ name: x.name, url: x.page || x.schema })), map: loc.mapEmbed ? 'Map on the page' : loc.mapLink ? 'Link to Google Maps' : '', review: loc.review, area: loc.area,
+    tags: tagDetails()
+  };
 }
 function decodeURIComponentSafe(s) { try { return decodeURIComponent(s); } catch { return s; } }
 $('open-report').addEventListener('click', async () => {
@@ -423,7 +467,7 @@ $('open-report').addEventListener('click', async () => {
     facts: { levels: [1, 2, 3, 4, 5, 6].map((n) => data.headings.filter((x) => x.level === n).length), words: data.wordCount, images: data.images.length, internal: data.links.filter((l) => l.kind === 'internal').length, external: data.links.filter((l) => l.kind === 'external').length },
     local: result.local && result.local.isLocal ? { rows: result.local.rows.map((x) => ({ label: x.label, value: x.value, where: x.where })), spots: result.local.spots } : null,
     speed: data.speed && !data.speed.hidden && !data.moved ? METRICS.map(([k, name]) => ({ name, value: speedText(k, data.speed[k]), status: C.speedStatus(k, data.speed[k]) })).filter((x) => x.status !== 'info') : [],
-    evidence: evidence(), score: result.score, checks: result.checks, top: result.top, topTitle: result.topTitle, index: result.index } });
+    evidence: evidence(), full: brand.full ? details() : null, more: result.more, score: result.score, checks: result.checks, top: result.top, topTitle: result.topTitle, index: result.index } });
   chrome.tabs.create({ url: chrome.runtime.getURL('report.html') + '?id=' + id });
 });
 
@@ -497,7 +541,7 @@ if (POPUP) { document.body.classList.add('popup'); $('keep').hidden = false; $('
 (async () => {
   windowId = (await chrome.windows.getCurrent()).id;
   brand = (await chrome.storage.local.get('brand')).brand || {};
-  $('r-name').value = brand.name || ''; $('r-site').value = brand.site || ''; $('r-credit').checked = brand.credit !== false; showLogo();
+  $('r-name').value = brand.name || ''; $('r-site').value = brand.site || ''; $('r-credit').checked = brand.credit !== false; $('r-full').checked = brand.full !== false; showLogo();
   const form = (await chrome.storage.session.get('form')).form || {};
   $('keyword').value = form.keyword || ''; $('place').value = form.place || ''; placeSite = form.placeSite || ''; $('r-client').value = form.client || ''; $('r-note').value = form.note || '';
   if (POPUP) {
