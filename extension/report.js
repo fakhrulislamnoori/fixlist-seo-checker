@@ -51,7 +51,7 @@ function addDetails(page, r, host, fact) {
   if (F.speed) {
     head('Speed details');
     const it = F.speed.item, B = F.speed.blocking;
-    facts([it ? fact('Biggest item (LCP)', it.src ? anchor(FixListChecks.shortUrl(it.src), it.src) : it.text ? '"' + it.text + '"' : it.tag) : '', fact('Files that hold up the page', B.length ? String(B.length) : 'None')].filter(Boolean), 'facts wide');
+    facts([it ? fact('Biggest item (LCP)', it.src ? anchor(FixListChecks.shortUrl(it.src, 250), it.src) : it.text ? '"' + it.text + '"' : it.tag) : '', fact('Files that hold up the page', B.length ? String(B.length) : 'None')].filter(Boolean), 'facts wide');
     if (B.length) page.append(h('ul', 'where', B.map((x) => h('li', '', h('b', '', x.type === 'CSS' ? 'CSS ' : 'JS '), anchor(x.short, x.url)))));
   }
 
@@ -85,7 +85,7 @@ function addDetails(page, r, host, fact) {
   const page = document.getElementById('page');
   if (!r) { page.append(h('h1', '', 'This report has expired'), h('p', 'meta', 'Open FixList on the page and create the report again.')); document.querySelector('.bar').remove(); return; }
   const host = new URL(r.url).hostname.replace(/^www\./, '');
-  document.title = 'SEO report ' + host;
+  document.title = (r.full ? 'Full SEO report ' : 'SEO report ') + host;
   const b = r.brand;
   if (b.logo || b.name || b.site) {
     const img = b.logo && Object.assign(new Image(), { src: b.logo, alt: b.name || 'Logo' });

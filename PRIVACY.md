@@ -10,7 +10,7 @@ When you click the FixList icon, it reads the page in your current tab: its addr
 
 ## What is saved
 
-- Your report details (name, website, logo and two settings) are saved in Chrome on your computer.
+- Your report details (name, website, logo and one setting) are saved in Chrome on your computer.
 - What you type (keyword, city, title, description, client name and note) and recent results used to open a report are kept only until you close Chrome.
 
 Remove the extension to delete everything.

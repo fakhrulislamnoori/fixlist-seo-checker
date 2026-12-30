@@ -370,11 +370,11 @@ function renderSocial() {
 function loadPics() { $('p-social').querySelectorAll('img[data-src]').forEach((i) => { i.src = i.dataset.src; delete i.dataset.src; }); }
 
 // ---------- Report ----------
-function readBrand() { return { name: $('r-name').value.trim(), site: $('r-site').value.trim(), credit: $('r-credit').checked, full: $('r-full').checked, logo: brand.logo || '' }; }
+function readBrand() { return { name: $('r-name').value.trim(), site: $('r-site').value.trim(), credit: $('r-credit').checked, logo: brand.logo || '' }; }
 async function saveBrand() { brand = readBrand(); try { await chrome.storage.local.set({ brand }); } catch { toast('Your details could not be saved.'); } }
 function showLogo() { $('logo-now').hidden = !brand.logo; if (brand.logo) $('logo-img').src = brand.logo; }
 // Save on every key press, because a pop-up can close before a field loses focus.
-['r-name', 'r-site', 'r-credit', 'r-full'].forEach((id) => $(id).addEventListener('input', saveBrand));
+['r-name', 'r-site', 'r-credit'].forEach((id) => $(id).addEventListener('input', saveBrand));
 $('r-logo').addEventListener('change', () => {
   const f = $('r-logo').files[0];
   if (!f) return;
@@ -464,7 +464,7 @@ function details() {
   };
 }
 function decodeURIComponentSafe(s) { try { return decodeURIComponent(s); } catch { return s; } }
-$('open-report').addEventListener('click', async () => {
+async function openReport(full) {
   await saveBrand();
   const id = 'report_' + Date.now();
   const old = Object.keys(await chrome.storage.session.get(null)).filter((k) => k.startsWith('report_')).sort().slice(0, -4);
@@ -474,9 +474,11 @@ $('open-report').addEventListener('click', async () => {
     facts: { levels: [1, 2, 3, 4, 5, 6].map((n) => data.headings.filter((x) => x.level === n).length), words: data.wordCount, images: data.images.length, internal: data.links.filter((l) => l.kind === 'internal').length, external: data.links.filter((l) => l.kind === 'external').length },
     local: result.local && result.local.isLocal ? { rows: result.local.rows.map((x) => ({ label: x.label, value: x.value, where: x.where })), spots: result.local.spots } : null,
     speed: data.speed && !data.speed.hidden && !data.moved ? METRICS.map(([k, name]) => ({ name, value: speedText(k, data.speed[k]), status: C.speedStatus(k, data.speed[k]) })).filter((x) => x.status !== 'info') : [],
-    evidence: evidence(), full: brand.full ? details() : null, more: result.more, score: result.score, checks: result.checks, top: result.top, topTitle: result.topTitle, index: result.index } });
+    evidence: evidence(), full: full ? details() : null, more: result.more, score: result.score, checks: result.checks, top: result.top, topTitle: result.topTitle, index: result.index } });
   chrome.tabs.create({ url: chrome.runtime.getURL('report.html') + '?id=' + id });
-});
+}
+$('open-report').onclick = () => openReport(false);
+$('open-full').onclick = () => openReport(true);
 
 // ---------- Remember what was typed (until Chrome closes) ----------
 async function getDrafts() { return (await chrome.storage.session.get('drafts')).drafts || {}; }
@@ -548,7 +550,7 @@ if (POPUP) { document.body.classList.add('popup'); $('keep').hidden = false; $('
 (async () => {
   windowId = (await chrome.windows.getCurrent()).id;
   brand = (await chrome.storage.local.get('brand')).brand || {};
-  $('r-name').value = brand.name || ''; $('r-site').value = brand.site || ''; $('r-credit').checked = brand.credit !== false; $('r-full').checked = brand.full !== false; showLogo();
+  $('r-name').value = brand.name || ''; $('r-site').value = brand.site || ''; $('r-credit').checked = brand.credit !== false; showLogo();
   const form = (await chrome.storage.session.get('form')).form || {};
   $('keyword').value = form.keyword || ''; $('place').value = form.place || ''; placeSite = form.placeSite || ''; $('r-client').value = form.client || ''; $('r-note').value = form.note || '';
   if (POPUP) {

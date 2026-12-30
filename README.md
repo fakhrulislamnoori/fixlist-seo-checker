@@ -14,7 +14,7 @@ A free Chrome extension that checks the on-page SEO of any page and tells you wh
 - **Schema:** every schema type, with the fields Google requires and recommends, and the code to copy
 - **Local:** name, phone, address, hours, map and profiles, on the page and in the schema, and the location in the title, H1 and description
 - **Social:** how the page looks when it is shared, and the size of the sharing image
-- **PDF report:** a client report with your own name and logo, as a full report (with schema, social tags, headings, links and images) or a short one
+- **PDF report:** a client report with your own name and logo, as a simple report or a full one (with schema, social tags, headings, links and images)
 
 No login, no paid plan, no tracking. Checks run in your browser. See [PRIVACY.md](PRIVACY.md).
 

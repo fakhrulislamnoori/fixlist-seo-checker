@@ -81,9 +81,11 @@
     <div class="field"><label for="r-client">Client name (optional)</label><input id="r-client" type="text"></div>
     <div class="field"><label for="r-note">Note to the client (optional)</label><textarea id="r-note" rows="3"></textarea></div>
     <label class="check"><input id="r-credit" type="checkbox" checked> Show "Made with FixList" at the bottom</label>
-    <label class="check"><input id="r-full" type="checkbox" checked> Include all details (headings, images, links, schema, social tags)</label>
-    <button type="button" id="open-report" class="wide main">Open report</button>
-    <p class="fine">The report opens in a new tab. Choose "Save as PDF" there. For a short report, turn off "Include all details".</p>
+    <div class="pick">
+      <div><button type="button" id="open-report" class="main">Simple report</button><p class="fine">The score, what to fix, where to find it and all check results. Good for clients.</p></div>
+      <div><button type="button" id="open-full" class="main">Full report</button><p class="fine">The simple report, plus schema, social tags, headings, links and images. Good for developers.</p></div>
+    </div>
+    <p class="fine">The report opens in a new tab. Choose "Save as PDF" there.</p>
   </main>
   <footer><p>Checks run in your browser. Nothing is sent to us. <a href="https://github.com/fakhrulislamnoori/fixlist-seo-checker/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy policy</a></p>Made by <a href="https://fakhrulislamnoori.com/" target="_blank" rel="noopener">Fakhrul Islam Noori</a></footer>
   </div>
