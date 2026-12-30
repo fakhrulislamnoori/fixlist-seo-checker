@@ -175,3 +175,13 @@ test('an area such as "Dallas, TX" is found as Dallas', () => {
   const r = C.runChecks(d, '').local;
   assert.equal(r.spots[0].found, 'Dallas'); assert.deepEqual(r.places, ['Springfield', 'Dallas', 'The Colony', 'IL']);
 });
+
+test('each link problem says what is wrong and how to fix it', () => {
+  const l = { widget: false, kind: 'internal', text: 'Read More', href: 'https://example.com/a' };
+  const weak = C.linkHelp(l);
+  assert.equal(weak.why, 'The words "Read More" do not say what the link opens.');
+  assert.ok(weak.fix);
+  assert.equal(C.linkHelp({ ...l, text: '' }).type, 'No text');
+  assert.equal(C.linkHelp({ ...l, kind: 'empty' }).type, 'No address');
+  assert.equal(C.linkHelp({ ...l, text: 'Our roofing work' }), null);
+});

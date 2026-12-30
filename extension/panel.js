@@ -199,7 +199,7 @@ function phrases() {
 function renderContent() {
   let prev = 0;
   const heads = data.headings.map((x, n) => {
-    const bad = !x.text ? 'Empty heading' : prev && x.level > prev + 1 ? 'Skips from H' + prev + ' to H' + x.level : x.level === 1 && data.headings.slice(0, n).some((y) => y.level === 1) ? 'More than one H1' : '';
+    const bad = !x.text ? 'Empty heading. Add text or remove it.' : prev && x.level > prev + 1 ? 'Skips from H' + prev + ' to H' + x.level + '. Use H' + (prev + 1) + ' here.' : x.level === 1 && data.headings.slice(0, n).some((y) => y.level === 1) ? 'More than one H1. Use H2 here.' : '';
     prev = x.level;
     const li = h('li', {}, h('span', { class: 'tag' }, 'H' + x.level), x.text || '(empty)', bad && h('span', { class: 'sub warn' }, bad), x.added && h('span', { class: 'sub warn' }, 'Not in the original HTML. JavaScript or another extension may have added it.'), x.hidden && h('span', { class: 'sub' }, 'Hidden on this screen'));
     li.style.paddingLeft = (x.level - 1) * 12 + 'px';
@@ -216,15 +216,15 @@ function renderContent() {
 function renderImages() {
   const I = data.images, noAlt = I.filter((i) => i.alt === null && !i.decorative), empty = I.filter((i) => i.alt !== null && !i.alt.trim()), broken = I.filter((i) => i.broken), big = I.filter((i) => i.big), bare = I.filter((i) => i.noSize), waiting = I.filter((i) => i.waiting).length;
   if (!I.length) return $('p-images').replaceChildren(h('p', {}, 'No images were found on this page.'));
-  const list = (name, items, none, open) => fold(name + ' (' + items.length + ')', open && items.length > 0 && items.length < 15, items.length ? long(items, imageRow, 200) : h('p', {}, none));
+  const list = (name, items, none, open, help) => fold(name + ' (' + items.length + ')', open && items.length > 0 && items.length < 15, items.length ? [help && h('p', { class: 'fine' }, help), ...long(items, imageRow, 200)] : h('p', {}, none));
   $('p-images').replaceChildren(
     stats([[I.length, 'images'], [noAlt.length, 'missing alt', noAlt.length ? 'warn' : 'pass'], [empty.length, 'empty alt'], [broken.length, 'broken', broken.length ? 'fail' : 'pass'], [big.length, 'oversized', big.length ? 'warn' : 'pass'], [bare.length, 'no size set', bare.length ? 'warn' : 'pass']]),
     waiting ? h('p', { class: 'fine' }, icon('warn'), ' ' + (waiting === 1 ? '1 image has' : waiting + ' images have') + ' not loaded yet. Scroll down the page to the end, then click Scan again.') : '',
-    list('Missing alt text', noAlt, 'None. Every image has an alt attribute.', true),
+    list('Missing alt text', noAlt, 'None. Every image has an alt attribute.', true, 'Google and people who use screen readers cannot tell what these images show. Fix: describe each image in a few words. If it is only decoration, use alt="".'),
     fold('Empty alt text (' + empty.length + ')', false, h('p', { class: 'fine' }, 'Empty alt text is correct for decoration. Images that show something useful need a description.'), empty.length ? long(empty, imageRow, 200) : h('p', {}, 'None found.')),
-    list('Broken images', broken, 'None found.', true),
-    list('Oversized images', big, 'None found.', true),
-    fold('No width and height (' + bare.length + ')', false, h('p', { class: 'fine' }, 'Without a size, the text can jump while the image loads. Images from review and social widgets are not listed, because you cannot edit them.'), bare.length ? long(bare, imageRow, 200) : h('p', {}, 'None. Every image has a set size.')),
+    list('Broken images', broken, 'None found.', true, 'Visitors do not see these images. Fix: correct the image address, or upload the image again.'),
+    list('Oversized images', big, 'None found.', true, 'These files are at least 3 times wider than the space they fill, so they slow the page down. Fix: upload a smaller version.'),
+    fold('No width and height (' + bare.length + ')', false, h('p', { class: 'fine' }, 'Without a size, the text can jump while the image loads. Fix: add width and height to the image tag. Images from review and social widgets are not listed, because you cannot edit them.'), bare.length ? long(bare, imageRow, 200) : h('p', {}, 'None. Every image has a set size.')),
     list('All images', I, '', false),
     csvButton('Download images (CSV)', imagesCsv));
 }
@@ -232,11 +232,18 @@ function renderLinks() {
   const L = data.links, kind = (k) => L.filter((l) => l.kind === k);
   const web = L.filter((l) => ['internal', 'external'].includes(l.kind));
   const row = (l) => h('li', {}, l.text ? h('span', {}, l.text) : h('span', { class: 'warn' }, '(no text)'), l.nofollow && h('span', { class: 'sub' }, 'nofollow'), h('span', { class: 'sub' }, link(l.href)));
+  const issueRow = (l) => {
+    const help = C.linkHelp(l);
+    return h('li', { class: 'issue' }, h('div', {}, l.text ? h('b', {}, l.text) : h('b', {}, '(no text)'), level(help.type, 'warn')),
+      h('p', {}, help.why), h('p', {}, h('b', {}, 'Fix: '), help.fix),
+      h('span', { class: 'sub' }, 'Opens: ', isWeb(l.href) ? link(l.href, C.shortUrl(l.href)) : l.href || 'nothing'),
+      l.hint && h('span', { class: 'sub' }, 'Find it: ' + l.hint));
+  };
   const issues = L.filter(C.linkIssue), unique = new Set(web.map((l) => l.href.split('#')[0])).size;
   const nofollow = web.filter((l) => l.nofollow);
   $('p-links').replaceChildren(
     stats([[web.length, 'total'], [unique, 'unique'], [kind('internal').length, 'internal'], [kind('external').length, 'external'], [nofollow.length, 'nofollow'], [issues.length, 'to check', issues.length ? 'warn' : 'pass']]),
-    fold('Needs attention (' + issues.length + ')', issues.length > 0 && issues.length < 15, issues.length ? long(issues, row) : h('p', {}, 'No empty or weak links were found.')),
+    fold('Needs attention (' + issues.length + ')', issues.length > 0 && issues.length < 15, issues.length ? long(issues, issueRow) : h('p', {}, 'No empty or weak links were found.')),
     fold('Internal links (' + kind('internal').length + ')', false, long(kind('internal'), row)),
     fold('External links (' + kind('external').length + ')', false, long(kind('external'), row)),
     L.length ? csvButton('Download links (CSV)', linksCsv) : '');

@@ -124,6 +124,14 @@
     if (!l.text && l.kind !== 'other') return 'No text';
     return ['internal', 'external'].includes(l.kind) && WEAK.has(norm(l.text)) ? 'Weak text' : '';
   }
+  // Says in plain words what is wrong with a link, and how to fix it.
+  function linkHelp(l) {
+    const type = linkIssue(l);
+    if (type === 'No address') return { type, why: 'This link has no real address, so it does not open a page.', fix: 'Add the address of the page it should open, or remove the link.' };
+    if (type === 'No text') return { type, why: 'This link has no text, so people who use screen readers and Google cannot tell where it goes.', fix: 'Add text. If the link is an icon or an image, add an aria-label or alt text.' };
+    if (type === 'Weak text') return { type, why: 'The words "' + l.text.trim() + '" do not say what the link opens.', fix: 'Use words that describe the page. For example, "See our customer reviews" is better than "Read more".' };
+    return null;
+  }
   // A short address for reports: no protocol, no tracking parts. The link itself keeps the full address.
   const TRACK = /^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|yclid|mc_[ce]id|_ga|_gl|srsltid|biw|bih|sxsrf|sca_\w+|ei|ved|uact|oq|aqs|gs_\w+|sclient|sourceid|ie|rlz|stick|dpr)$/i;
   function shortUrl(u, max = 85) {
@@ -311,7 +319,7 @@
     const s = d.schema, gaps = schemaReport(s.items).filter((x) => x.missing.length);
     if (s.errors.length) add('schema', 'Technical', 'Schema', 'low', 'fail', n(s.errors.length, 'schema block') + ' has a code error.', 'Correct the code and test it with the Rich Results Test. Search engines skip schema they cannot read.');
     else if (gaps.length) add('schema', 'Technical', 'Schema', 'low', 'warn', gaps.slice(0, 3).map((x) => x.rule + ' has no ' + x.missing.join(' and no ')).join('. ') + '.', 'Add the missing required fields, so Google can use this schema. The Schema tab lists them.');
-    else if (s.types.length) add('schema', 'Technical', 'Schema', 'low', 'pass', 'Found: ' + s.types.slice(0, 30).join(', ') + (s.types.length > 30 ? ' and ' + (s.types.length - 30) + ' more' : '') + '.');
+    else if (s.types.length) add('schema', 'Technical', 'Schema', 'low', 'pass', (schemaReport(s.items).some((x) => x.rule) ? 'No required fields are missing. ' : '') + 'Found: ' + s.types.slice(0, 30).join(', ') + (s.types.length > 30 ? ' and ' + (s.types.length - 30) + ' more' : '') + '.');
     else add('schema', 'Technical', 'Schema', 'low', 'info', 'No schema was found. It is optional, but it can help you get rich results.');
 
     const miss = ['title', 'description', 'image'].filter((k) => !d.social['og:' + k]);
@@ -322,7 +330,7 @@
     if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', (big ? n(big, 'image') + ' at least 3 times wider than shown.' : 'No image is 3 times wider than shown.') + (waiting ? ' ' + n(waiting, 'image') + ' had not loaded, so the size was not checked.' : ''), 'Resize the images to about the size they appear, then compress them or use WebP.');
 
     const bare = d.images.filter((i) => i.noSize).length;
-    if (d.images.length) add('size', 'Images', 'Image width and height', 'low', bare ? 'warn' : 'pass', bare ? n(bare, 'image') + (bare === 1 ? ' has' : ' have') + ' no width and height.' : 'Images have a set size, so the page does not jump.', 'Add width and height to each image tag, so the page does not jump while it loads. The Images tab lists them.');
+    if (d.images.length) add('size', 'Images', 'Image width and height', 'low', bare ? 'warn' : 'pass', bare ? n(bare, 'image') + (bare === 1 ? ' has' : ' have') + ' no width and height.' : 'Every image has a set size.', 'Add width and height to each image tag, so the page does not jump while it loads. The Images tab lists them.');
 
     add('sitemap', 'Technical', 'Sitemap', 'low', d.sitemaps.length ? 'pass' : 'warn', d.sitemaps.length ? 'A sitemap was found.' : 'No sitemap was found in robots.txt or at the usual address.', 'Create an XML sitemap, add it to robots.txt and submit it in Google Search Console.');
     add('lang', 'Technical', 'Page language', 'low', d.lang ? 'pass' : 'warn', d.lang ? 'Language is set to "' + d.lang + '".' : 'The page language is not set.', 'Add the language to the html tag, for example <html lang="en">.');
@@ -393,6 +401,6 @@
     return { score, checks: out, top, topTitle, index: idx, local };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
 })(typeof self !== 'undefined' ? self : this);
