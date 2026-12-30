@@ -142,7 +142,7 @@
   // Turns a schema value into one readable line for the report.
   function schemaValue(v, depth = 0) {
     if (v === null || v === undefined) return '';
-    if (typeof v !== 'object') return String(v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (typeof v !== 'object') return String(v).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
     if (Array.isArray(v)) { const all = v.map((x) => schemaValue(x, depth)).filter(Boolean); return all.slice(0, 12).join(depth ? ', ' : '; ') + (all.length > 12 ? ' and ' + (all.length - 12) + ' more' : ''); }
     const keys = Object.keys(v).filter((k) => !k.startsWith('@')), type = [].concat(v['@type'] || []).map((t) => String(t).split(/[/#]/).pop()).join(', ');
     if ('@value' in v) return schemaValue(v['@value'], depth);

@@ -414,10 +414,16 @@ function evidence() {
     group('Schema with missing required fields', C.schemaReport(data.schema.items).filter((x) => x.missing.length).map((x) => ({ text: x.types.join(', ') + (x.name ? ': ' + x.name : ''), note: 'Missing: ' + x.missing.join(', ') })))
   ].filter((g) => g.items.length);
 }
+// The end of a file address says most, so cut the start and leave out the version number.
+function fileName(u) {
+  const s = C.shortUrl(u.split('?')[0], 400);
+  return s.length > 88 ? '…' + s.slice(-87) : s;
+}
 // Everything FixList found on the page, for the second half of the report.
 function details() {
   const L = data.links, S = data.speed, web = (k) => L.filter((l) => l.kind === k), loc = data.local;
   // The same link or image often appears many times, so list it once with a count.
+  const cutText = (t, max) => t.length > max ? t.slice(0, max).trim() + '…' : t;
   const once = (list, key, max) => {
     const map = new Map();
     list.forEach((x) => { const k = key(x); if (map.has(k)) map.get(k).times++; else map.set(k, { ...x, times: 1 }); });
@@ -429,7 +435,7 @@ function details() {
     const map = new Map();
     list.forEach((l) => {
       const k = l.href.split('#')[0] || l.href, x = map.get(k) || { texts: [], url: isWeb(k) ? k : '', short: own ? C.shortUrl(k, 200).replace(/^[^/]+(?=\/)/, '') : C.shortUrl(k), nofollow: true, times: 0 };
-      const t = l.text || '(no text)';
+      const t = cutText(l.text, 70) || '(no text)';
       if (!x.texts.includes(t)) x.texts.push(t);
       if (!l.nofollow) x.nofollow = false;
       x.times++;
@@ -442,7 +448,8 @@ function details() {
   return {
     headings: data.headings.slice(0, 400).map((x) => ({ level: x.level, text: x.text || '(empty)' })),
     phrases: [C.topPhrases(data.text, 2), C.topPhrases(data.text, 3)],
-    images: once(data.images.map((i) => ({ name: i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src, url: isWeb(i.src) ? i.src : '', alt: i.alt ? i.alt : i.alt === null && !i.decorative ? 'No alt text' : 'Empty (decoration)', noAlt: i.alt === null && !i.decorative, size: i.w ? i.w + ' × ' + i.h : 'Unknown' })), (x) => x.url + '|' + x.alt, 300),
+    widgetImages: data.images.filter((i) => i.widget).length,
+    images: once(data.images.filter((i) => !i.widget).map((i) => ({ name: i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src, url: isWeb(i.src) ? i.src : '', alt: i.alt ? cutText(i.alt, 125) + (i.alt.length > 125 ? ' (' + i.alt.length + ' characters)' : '') : i.alt === null && !i.decorative ? 'No alt text' : 'Empty (decoration)', noAlt: i.alt === null && !i.decorative, size: i.w ? i.w + ' × ' + i.h : i.waiting ? 'Not loaded' : 'Unknown' })), (x) => x.url + '|' + x.alt, 300),
     links: { inside: byAddress(inText, 200, true), outside: byAddress(web('external'), 200), menu: web('internal').length - inText.length, nofollow: L.filter((l) => l.nofollow && ['internal', 'external'].includes(l.kind)).length },
     schema: C.schemaReport(data.schema.items).slice(0, 40).map((x) => {
       let fields;
@@ -451,7 +458,7 @@ function details() {
     }),
     schemaErrors: data.schema.errors,
     social: data.social,
-    speed: S && !S.hidden && !data.moved ? { item: S.item, blocking: S.blocking.slice(0, 60).map((x) => ({ type: x.type, url: isWeb(x.src) ? x.src : '', short: C.shortUrl(x.src) })) } : null,
+    speed: S && !S.hidden && !data.moved ? { item: S.item, blocking: S.blocking.slice(0, 60).map((x) => ({ type: x.type, url: isWeb(x.src) ? x.src : '', short: fileName(x.src) })) } : null,
     profiles: loc.profiles.map((x) => ({ name: x.name, url: x.page || x.schema })), map: loc.mapEmbed ? 'Map on the page' : loc.mapLink ? 'Link to Google Maps' : '', review: loc.review, area: loc.area,
     tags: tagDetails()
   };

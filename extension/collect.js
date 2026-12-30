@@ -13,6 +13,13 @@
   const CODE = COPY + ',#wpadminbar,script,style,noscript,template,svg,iframe,object';
   const BLOCK = 'p,div,li,h1,h2,h3,h4,h5,h6,td,th,dt,dd,section,article,main,header,blockquote,figcaption,button,label,pre,address,summary,body';
   const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  // Lazy loading plugins keep a copy of the image code in a noscript tag. Visitors never see it, so it is not text.
+  const own = (el) => {
+    if (!el.querySelector('noscript,script,style,template')) return clean(el.textContent);
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll('noscript,script,style,template').forEach((x) => x.remove());
+    return clean(copy.textContent);
+  };
   const UNSPACED = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/g;
 
   function wordsOf(text) {
@@ -119,7 +126,7 @@
 
   const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(real).map((el) => ({
     level: +el.localName[1],
-    text: clean(el.textContent) || clean([...el.querySelectorAll('img[alt]')].map((i) => i.alt).join(' ')),
+    text: own(el) || clean([...el.querySelectorAll('img[alt]')].map((i) => i.alt).join(' ')),
     hidden: el.checkVisibility ? !el.checkVisibility() : false
   }));
 
@@ -132,7 +139,7 @@
   const links = [...document.querySelectorAll('a[href]')].filter((a) => a.namespaceURI === 'http://www.w3.org/1999/xhtml' && real(a)).map((a) => {
     const raw = a.getAttribute('href').trim();
     const href = abs(raw);
-    const label = clean(a.textContent) || clean(a.getAttribute('aria-label')) || clean([...a.querySelectorAll('img[alt]')].map((i) => i.alt).join(' ')) ||
+    const label = own(a) || clean(a.getAttribute('aria-label')) || clean([...a.querySelectorAll('img[alt]')].map((i) => i.alt).join(' ')) ||
       clean([...a.querySelectorAll('svg title')].map((t) => t.textContent).join(' ')) || clean(a.title) ||
       (a.getAttribute('aria-labelledby') ? 'labelled' : '');
     let kind = 'other';
@@ -165,7 +172,7 @@
     const holder = !!later && abs(later) !== src && (!file || /lazy|load|blank|placeholder|spacer|transparent|pixel|1x1/i.test(file));
     if (holder || !src) src = later ? abs(later) : img.getAttribute('data-src') || '';
     const svg = /\.svg(\?|#|$)/i.test(src) || src.startsWith('data:image/svg');
-    return { src: src.slice(0, 600), alt: img.getAttribute('alt'),
+    return { src: src.slice(0, 600), widget: !!img.closest(WIDGET), alt: img.getAttribute('alt'),
       decorative: ['presentation', 'none'].includes(img.getAttribute('role')) || !!img.closest('[aria-hidden=true]') || !!img.getAttribute('aria-label'),
       // Lazy images load only when they come near the screen, so their size is unknown until then.
       noSize: noSize(img, box),

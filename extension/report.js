@@ -55,7 +55,7 @@ function addDetails(page, r, host, fact) {
     if (B.length) page.append(h('ul', 'where', B.map((x) => h('li', '', h('b', '', x.type === 'CSS' ? 'CSS ' : 'JS '), anchor(x.short, x.url)))));
   }
 
-  const shop = [F.map && fact('Map', F.map), F.review && fact('Google review link', anchor(FixListChecks.shortUrl(F.review), F.review)), ...F.profiles.map((x) => fact(x.name, anchor(FixListChecks.shortUrl(x.url), x.url))), F.area.length && fact('Area served', F.area.join(', '))].filter(Boolean);
+  const shop = [F.map && fact('Map', F.map), F.review && fact('Google review link', anchor(FixListChecks.shortUrl(F.review), F.review)), ...F.profiles.map((x) => fact(x.name, anchor(FixListChecks.shortUrl(x.url), x.url))), F.area.length && fact('Area served', F.area.join('; '))].filter(Boolean);
   if (shop.length) { head('Profiles and map'); facts(shop, 'facts wide'); }
 
   head('Technical tags');
@@ -73,7 +73,8 @@ function addDetails(page, r, host, fact) {
   links('Internal links in the main content', F.links.inside);
 
   if (F.images.total) {
-    head('All images (' + F.images.total + ')');
+    head('Images (' + F.images.total + ')');
+    if (F.widgetImages) say('Images inside review and social widgets: ' + F.widgetImages + '. They are not listed, because you cannot edit them on this page.');
     page.append(table('pics', ['Image', 'Alt text', 'Size in px'], F.images.items.map((x) => h('tr', '', h('td', '', anchor(x.name, x.url), times(x)), h('td', x.noAlt ? 'warn' : '', x.alt), h('td', '', x.size)))));
     rest(F.images);
   }
