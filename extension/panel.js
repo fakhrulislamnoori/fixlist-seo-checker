@@ -166,12 +166,13 @@ function long(list, make, max = 100) {
 const isWeb = (u) => /^https?:/i.test(u);
 const link = (u, text) => isWeb(u) ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, text || u) : h('span', {}, text || u);
 const imageIssue = (i) => [i.alt === null && !i.decorative && 'No alt text', i.broken && 'Broken', i.big && 'Oversized', i.noSize && 'No width and height', i.waiting && 'Not loaded'].filter(Boolean).join(', ');
-function imageRow(i) {
+function imageRow(i, big) {
   const name = i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src;
-  const noAlt = i.alt === null && !i.decorative, bad = [i.broken && 'Broken', i.big && 'Oversized', i.noSize && 'No width and height', i.waiting && 'Not loaded'].filter(Boolean).join(', ');
+  const noAlt = i.alt === null && !i.decorative, bad = [i.broken && 'Broken', i.big && big !== true && 'Oversized', i.noSize && 'No width and height', i.waiting && 'Not loaded'].filter(Boolean).join(', ');
   return h('li', {}, link(i.src, name),
     h('span', { class: noAlt ? 'alt warn' : 'alt' }, i.alt ? 'Alt: ' + i.alt : i.alt === null ? noAlt ? 'No alt text' : 'No alt text, marked as decoration' : 'Alt is empty'),
     h('span', { class: 'sub' }, (i.w ? i.w + ' × ' + i.h + ' px' : 'Size unknown') + (i.shown ? ', shown ' + i.shown + ' px wide' : '')),
+    i.big && h('span', { class: 'sub good' }, 'Better size: about ' + C.goodWidth(i) + ' px wide'),
     bad && h('span', { class: 'sub warn' }, bad));
 }
 function download(name, rows) {
@@ -216,14 +217,14 @@ function renderContent() {
 function renderImages() {
   const I = data.images, noAlt = I.filter((i) => i.alt === null && !i.decorative), empty = I.filter((i) => i.alt !== null && !i.alt.trim()), broken = I.filter((i) => i.broken), big = I.filter((i) => i.big), bare = I.filter((i) => i.noSize), waiting = I.filter((i) => i.waiting).length;
   if (!I.length) return $('p-images').replaceChildren(h('p', {}, 'No images were found on this page.'));
-  const list = (name, items, none, open, help) => fold(name + ' (' + items.length + ')', open && items.length > 0 && items.length < 15, items.length ? [help && h('p', { class: 'fine' }, help), ...long(items, imageRow, 200)] : h('p', {}, none));
+  const list = (name, items, none, open, help, make = imageRow) => fold(name + ' (' + items.length + ')', open && items.length > 0 && items.length < 15, items.length ? [help && h('p', { class: 'fine' }, help), ...long(items, make, 200)] : h('p', {}, none));
   $('p-images').replaceChildren(
     stats([[I.length, 'images'], [noAlt.length, 'missing alt', noAlt.length ? 'warn' : 'pass'], [empty.length, 'empty alt'], [broken.length, 'broken', broken.length ? 'fail' : 'pass'], [big.length, 'oversized', big.length ? 'warn' : 'pass'], [bare.length, 'no size set', bare.length ? 'warn' : 'pass']]),
     waiting ? h('p', { class: 'fine' }, icon('warn'), ' ' + (waiting === 1 ? '1 image has' : waiting + ' images have') + ' not loaded yet. Scroll down the page to the end, then click Scan again.') : '',
     list('Missing alt text', noAlt, 'None. Every image has an alt attribute.', true, 'Google and people who use screen readers cannot tell what these images show. Fix: describe each image in a few words. If it is only decoration, use alt="".'),
     fold('Empty alt text (' + empty.length + ')', false, h('p', { class: 'fine' }, 'Empty alt text is correct for decoration. Images that show something useful need a description.'), empty.length ? long(empty, imageRow, 200) : h('p', {}, 'None found.')),
     list('Broken images', broken, 'None found.', true, 'Visitors do not see these images. Fix: correct the image address, or upload the image again.'),
-    list('Oversized images', big, 'None found.', true, 'These files are at least 3 times wider than the space they fill, so they slow the page down. Fix: upload a smaller version.'),
+    list('Oversized images', big, 'None found.', true, 'These files are at least 3 times wider than the space they fill, so they slow the page down. Fix: upload a smaller version, about twice the shown width, so it stays sharp on phones.', (i) => imageRow(i, true)),
     fold('No width and height (' + bare.length + ')', false, h('p', { class: 'fine' }, 'Without a size, the text can jump while the image loads. Fix: add width and height to the image tag. Images from review and social widgets are not listed, because you cannot edit them.'), bare.length ? long(bare, imageRow, 200) : h('p', {}, 'None. Every image has a set size.')),
     list('All images', I, '', false),
     csvButton('Download images (CSV)', imagesCsv));
@@ -232,18 +233,21 @@ function renderLinks() {
   const L = data.links, kind = (k) => L.filter((l) => l.kind === k);
   const web = L.filter((l) => ['internal', 'external'].includes(l.kind));
   const row = (l) => h('li', {}, l.text ? h('span', {}, l.text) : h('span', { class: 'warn' }, '(no text)'), l.nofollow && h('span', { class: 'sub' }, 'nofollow'), h('span', { class: 'sub' }, link(l.href)));
-  const issueRow = (l) => {
-    const help = C.linkHelp(l);
-    return h('li', { class: 'issue' }, h('div', {}, l.text ? h('b', {}, l.text) : h('b', {}, '(no text)'), level(help.type, 'warn')),
-      h('p', {}, help.why), h('p', {}, h('b', {}, 'Fix: '), help.fix),
-      h('span', { class: 'sub' }, 'Opens: ', isWeb(l.href) ? link(l.href, C.shortUrl(l.href)) : l.href || 'nothing'),
-      l.hint && h('span', { class: 'sub' }, 'Find it: ' + l.hint));
+  const issueRow = (l) => h('li', {}, h('b', {}, l.text || '(no text)'),
+    h('span', { class: 'sub' }, 'Opens: ', isWeb(l.href) ? link(l.href, C.shortUrl(l.href)) : l.href || 'nothing'),
+    l.hint && h('span', { class: 'sub' }, 'Find it: ' + l.hint));
+  // Say what is wrong and how to fix it once, then list the links.
+  const issueGroup = (type) => {
+    const some = issues.filter((l) => C.linkIssue(l) === type);
+    if (!some.length) return '';
+    const help = C.linkHelp(some[0]);
+    return h('div', { class: 'issue' }, h('div', { class: 'why' }, level(type + ' (' + some.length + ')', 'warn'), h('p', {}, help.why), h('p', {}, h('b', {}, 'Fix: '), help.fix)), ...long(some, issueRow));
   };
   const issues = L.filter(C.linkIssue), unique = new Set(web.map((l) => l.href.split('#')[0])).size;
   const nofollow = web.filter((l) => l.nofollow);
   $('p-links').replaceChildren(
     stats([[web.length, 'total'], [unique, 'unique'], [kind('internal').length, 'internal'], [kind('external').length, 'external'], [nofollow.length, 'nofollow'], [issues.length, 'to check', issues.length ? 'warn' : 'pass']]),
-    fold('Needs attention (' + issues.length + ')', issues.length > 0 && issues.length < 15, issues.length ? long(issues, issueRow) : h('p', {}, 'No empty or weak links were found.')),
+    fold('Needs attention (' + issues.length + ')', issues.length > 0, issues.length ? ['No address', 'No text', 'Weak text'].map(issueGroup) : h('p', {}, 'No empty or weak links were found.')),
     fold('Internal links (' + kind('internal').length + ')', false, long(kind('internal'), row)),
     fold('External links (' + kind('external').length + ')', false, long(kind('external'), row)),
     L.length ? csvButton('Download links (CSV)', linksCsv) : '');
@@ -400,7 +404,7 @@ function evidence() {
     group('Skipped heading levels', skips),
     group('Images without alt text', img.filter((i) => i.alt === null && !i.decorative).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Broken images', img.filter((i) => i.broken).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
-    group('Oversized images', img.filter((i) => i.big).map((i) => ({ text: name(i), note: i.w + ' px wide, shown at ' + i.shown + ' px', url: url(i.src) }))),
+    group('Oversized images', img.filter((i) => i.big).map((i) => ({ text: name(i), note: i.w + ' px wide, shown at ' + i.shown + ' px. Better: about ' + C.goodWidth(i) + ' px', url: url(i.src) }))),
     group('Images without width and height', img.filter((i) => i.noSize).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Links without text or address', issue('No address', 'No text').map((l) => ({ text: l.text || '(no text)', note: [l.kind === 'empty' ? 'Address: ' + shortUrl(l.href) : shortUrl(l.href), l.hint && 'Find it: ' + l.hint].filter(Boolean).join(', ') }))),
     group('Links with weak text', issue('Weak text').map((l) => ({ text: l.text, note: shortUrl(l.href), url: url(l.href) }))),

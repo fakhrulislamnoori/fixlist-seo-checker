@@ -266,7 +266,8 @@
     hours: { schema: hoursText.slice(0, 300), page: clean(hoursPage ? hoursPage[0] : '').slice(0, 160) },
     mapEmbed: frames.find((u) => mapHost.test(u)) || '', mapLink: hrefs.find((u) => mapHost.test(u)) || str(who.hasMap),
     review: hrefs.find((u) => /g\.page\/r\/|search\.google\.com\/local\/writereview/i.test(u)) || '',
-    profiles, area, article: /article/i.test(metas(document, 'og:type')[0] || '') || schema.types.some((t) => /^(Article|BlogPosting|NewsArticle)$/.test(t))
+    profiles, area, // SEO plugins put og:type "article" on normal pages too, so it only counts together with other signs.
+    article: schema.types.some((t) => /^(Article|BlogPosting|NewsArticle|TechArticle)$/.test(t)) || document.body.classList.contains('single-post') || (/article/i.test(metas(document, 'og:type')[0] || '') && !!metas(document, 'article:published_time')[0] && !document.body.classList.contains('page'))
   };
 
   const social = {};

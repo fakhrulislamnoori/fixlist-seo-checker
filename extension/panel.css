@@ -153,7 +153,8 @@ body.popup #p-content .stats,body.popup #p-schema .stats{grid-template-columns:r
 .list{list-style:none;font-size:13px}
 .list li{padding:6px 0;border-top:1px solid var(--line)}
 .list li:first-child{border-top:0}
-.issue p{margin:3px 0}
+.issue{margin-top:12px}.issue p{margin:4px 0}.why{background:var(--soft);border-radius:8px;padding:9px 12px;font-size:13px}.why .level{margin-left:0}
+.sub.good{color:var(--pass)}
 .tag{font:600 11px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border-radius:4px;padding:1px 6px;margin-right:7px}
 
 /* Speed */

@@ -127,11 +127,13 @@
   // Says in plain words what is wrong with a link, and how to fix it.
   function linkHelp(l) {
     const type = linkIssue(l);
-    if (type === 'No address') return { type, why: 'This link has no real address, so it does not open a page.', fix: 'Add the address of the page it should open, or remove the link.' };
-    if (type === 'No text') return { type, why: 'This link has no text, so people who use screen readers and Google cannot tell where it goes.', fix: 'Add text. If the link is an icon or an image, add an aria-label or alt text.' };
-    if (type === 'Weak text') return { type, why: 'The words "' + l.text.trim() + '" do not say what the link opens.', fix: 'Use words that describe the page. For example, "See our customer reviews" is better than "Read more".' };
+    if (type === 'No address') return { type, why: 'These links have no real address, so they do not open a page.', fix: 'Add the address of the page it should open, or remove the link.' };
+    if (type === 'No text') return { type, why: 'These links have no text, so people who use screen readers and Google cannot tell where they go.', fix: 'Add text. If the link is an icon or an image, add an aria-label or alt text.' };
+    if (type === 'Weak text') return { type, why: 'These words do not say what the link opens.', fix: 'Use words that describe the page. For example, "See our customer reviews" is better than "Read more".' };
     return null;
   }
+  // Twice the shown width keeps an image sharp on phones and good screens.
+  const goodWidth = (i) => Math.ceil(i.shown * 2 / 10) * 10;
   // A short address for reports: no protocol, no tracking parts. The link itself keeps the full address.
   const TRACK = /^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|yclid|mc_[ce]id|_ga|_gl|srsltid|biw|bih|sxsrf|sca_\w+|ei|ved|uact|oq|aqs|gs_\w+|sclient|sourceid|ie|rlz|stick|dpr)$/i;
   function shortUrl(u, max = 85) {
@@ -327,7 +329,7 @@
 
     const big = d.images.filter((i) => i.big).length;
     const waiting = d.images.filter((i) => i.waiting).length;
-    if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', (big ? n(big, 'image') + ' at least 3 times wider than shown.' : 'No image is 3 times wider than shown.') + (waiting ? ' ' + n(waiting, 'image') + ' had not loaded, so the size was not checked.' : ''), 'Resize the images to about the size they appear, then compress them or use WebP.');
+    if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', (big ? n(big, 'image') + ' at least 3 times wider than shown.' : 'No image is 3 times wider than shown.') + (waiting ? ' ' + n(waiting, 'image') + ' had not loaded, so the size was not checked.' : ''), 'Resize the images to about twice the width they appear, so they stay sharp on phones, then compress them or use WebP.');
 
     const bare = d.images.filter((i) => i.noSize).length;
     if (d.images.length) add('size', 'Images', 'Image width and height', 'low', bare ? 'warn' : 'pass', bare ? n(bare, 'image') + (bare === 1 ? ' has' : ' have') + ' no width and height.' : 'Every image has a set size.', 'Add width and height to each image tag, so the page does not jump while it loads. The Images tab lists them.');
@@ -356,7 +358,7 @@
         const main = local.spots.some((x) => x.name !== 'Description' && !x.found);
         const text = no.length ? 'The location is missing in the ' + list(no) + '.' : 'The location is in the title, H1 and description.';
         // An article does not have to name the location of the business.
-        if (L.article) add('local-place', 'Local', 'Location in title and H1', 'low', 'info', text + ' This page is an article, so that can be fine.');
+        if (L.article && no.length) add('local-place', 'Local', 'Location in title and H1', 'low', 'info', text + ' This page is an article, so that can be fine.');
         else add('local-place', 'Local', 'Location in title and H1', 'low', main ? 'warn' : 'pass', text, 'If this page should rank in ' + local.places[0] + ', name the place in the ' + list(no) + '.');
       }
     }
@@ -401,6 +403,6 @@
     return { score, checks: out, top, topTitle, index: idx, local };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, goodWidth, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
 })(typeof self !== 'undefined' ? self : this);

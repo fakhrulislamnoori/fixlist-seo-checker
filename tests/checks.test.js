@@ -163,6 +163,8 @@ test('local checks run only for a local business page', () => {
   assert.equal(status(d, 'local-place'), 'pass');
   assert.equal(status({ ...d, local: local({ phone: { schema: '555 999 0000', links: ['5550102030'], page: [] } }) }, 'local-match'), 'warn');
   assert.equal(status({ ...base(), local: local({ article: true }) }, 'local-place'), 'info');
+  assert.equal(status({ ...base(), title: 'Roof Repair in Springfield', titles: ['Roof Repair in Springfield'], description: 'Roof repair in Springfield.', descriptions: ['Roof repair in Springfield.'], headings: [{ level: 1, text: 'Roof Repair in Springfield' }], local: local({ article: true }) }, 'local-place'), 'pass');
+  assert.equal(C.goodWidth({ shown: 334 }), 670);
   assert.equal(C.runChecks({ ...base(), local: local() }, '', 'Chicago').local.spots[0].found, '');
 });
 test('speed levels follow Google\'s limits, and image size is a small warning', () => {
@@ -179,7 +181,7 @@ test('an area such as "Dallas, TX" is found as Dallas', () => {
 test('each link problem says what is wrong and how to fix it', () => {
   const l = { widget: false, kind: 'internal', text: 'Read More', href: 'https://example.com/a' };
   const weak = C.linkHelp(l);
-  assert.equal(weak.why, 'The words "Read More" do not say what the link opens.');
+  assert.equal(weak.why, 'These words do not say what the link opens.');
   assert.ok(weak.fix);
   assert.equal(C.linkHelp({ ...l, text: '' }).type, 'No text');
   assert.equal(C.linkHelp({ ...l, kind: 'empty' }).type, 'No address');
