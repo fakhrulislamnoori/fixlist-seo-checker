@@ -170,3 +170,8 @@ test('speed levels follow Google\'s limits, and image size is a small warning', 
   const d = base(); d.images = [{ src: 'a', alt: 'a', noSize: true }];
   assert.equal(status(d, 'size'), 'warn'); assert.ok(C.runChecks(d, '').score >= 98);
 });
+test('an area such as "Dallas, TX" is found as Dallas', () => {
+  const d = { ...base(), title: 'Roof Repair in Dallas', local: local({ area: ['Dallas, TX', 'The Colony, TX'] }) };
+  const r = C.runChecks(d, '').local;
+  assert.equal(r.spots[0].found, 'Dallas'); assert.deepEqual(r.places, ['Springfield', 'Dallas', 'Colony', 'IL']);
+});

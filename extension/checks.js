@@ -209,7 +209,7 @@
       { id: 'hours', label: 'Hours', value: L.hours.schema || L.hours.page, where: where(page.hours, L.hours.schema) }
     ];
     const typed = (place || '').split(',').map((x) => x.trim()).filter(Boolean);
-    const auto = [L.address.city, ...L.area, L.address.region].filter(Boolean);
+    const auto = [...new Set([L.address.city, ...L.area.map((x) => x.split(',')[0].replace(/^the /i, '').trim()), L.address.region].filter(Boolean))];
     const places = typed.length ? typed : auto;
     const h1 = d.headings.filter((x) => x.level === 1).map((x) => x.text).join(' | ');
     const spots = places.length ? [['Title', d.title], ['H1', h1], ['Description', d.description]].map(([name, text]) => ({ name, found: findPlace(text, places) })) : [];
