@@ -139,7 +139,90 @@
     return s.length > max ? s.slice(0, max - 1) + '…' : s;
   }
 
-  function runChecks(d, keyword) {
+  // ---------- Schema ----------
+  // What Google asks for in its guides. "a|b" means one of them is enough.
+  const BUSINESS = /Business|Contractor|Plumber|Electrician|Locksmith|Painter|Dentist|Physician|Attorney|LegalService|Notary|Restaurant|Bakery|Cafe|CoffeeShop|BarOrPub|Winery|Store|Shop|Salon|Spa|Gym|Hotel|Motel|Resort|Hostel|Lodging|Pharmacy|Hospital|Clinic|Optician|Library|ChildCare|DryCleaning|Laundry|RealEstateAgent|TravelAgency|InsuranceAgency|AccountingService|FinancialService|BankOrCreditUnion|MovingCompany|SelfStorage|AutoRepair|AutoDealer|AutoBodyShop|AutoWash|GasStation|ProfessionalService|EmergencyService|VeterinaryCare|MedicalOrganization|SportsActivityLocation|TouristInformationCenter|EmploymentAgency|AnimalShelter/;
+  const NOT_LOCAL = /^(Online|Business(Event|Audience|Function))/;
+  const isBusiness = (t) => BUSINESS.test(t) && !NOT_LOCAL.test(t);
+  const RULES = {
+    LocalBusiness: [['name', 'address'], ['telephone', 'url', 'openingHoursSpecification|openingHours', 'geo', 'priceRange']],
+    Organization: [[], ['name', 'url', 'logo', 'sameAs', 'telephone|contactPoint', 'address']],
+    Article: [[], ['headline', 'image', 'datePublished', 'dateModified', 'author']],
+    BreadcrumbList: [['itemListElement'], []],
+    Product: [['name', 'offers|review|aggregateRating'], ['image', 'description', 'brand', 'sku|gtin|gtin13|gtin12|gtin8|gtin14|mpn']],
+    Event: [['name', 'startDate', 'location'], ['endDate', 'description', 'image', 'offers', 'eventStatus', 'organizer', 'performer']],
+    VideoObject: [['name', 'thumbnailUrl', 'uploadDate'], ['description', 'contentUrl|embedUrl', 'duration']],
+    Recipe: [['name', 'image'], ['recipeIngredient', 'recipeInstructions', 'totalTime|cookTime', 'recipeYield', 'nutrition', 'author', 'description']],
+    JobPosting: [['title', 'description', 'datePosted', 'hiringOrganization', 'jobLocation|applicantLocationRequirements'], ['baseSalary', 'employmentType', 'validThrough']],
+    Review: [['author', 'itemReviewed', 'reviewRating'], ['datePublished']],
+    SoftwareApplication: [['name', 'offers', 'aggregateRating|review'], ['applicationCategory', 'operatingSystem']],
+    WebSite: [['name', 'url'], []],
+    FAQPage: [['mainEntity'], []],
+    ProfilePage: [['mainEntity'], ['dateCreated', 'dateModified']]
+  };
+  const SAME = { NewsArticle: 'Article', BlogPosting: 'Article', TechArticle: 'Article', MobileApplication: 'SoftwareApplication', WebApplication: 'SoftwareApplication', ProductGroup: '', Corporation: 'Organization', NGO: 'Organization', EducationalOrganization: 'Organization' };
+  const ruleFor = (types) => types.some(isBusiness) ? 'LocalBusiness' : types.map((t) => t in SAME ? SAME[t] : t).find((t) => RULES[t]) || '';
+  function schemaReport(items) {
+    return (items || []).map((x) => {
+      const rule = ruleFor(x.types), [need, nice] = RULES[rule] || [[], []];
+      const lacks = (l) => l.filter((p) => !p.split('|').some((k) => x.props.includes(k))).map((p) => p.split('|').slice(0, 3).join(' or '));
+      const missing = lacks(need), optional = lacks(nice);
+      const own = (rule === 'LocalBusiness' || rule === 'Organization') && ['aggregateRating', 'review'].some((k) => x.props.includes(k));
+      return { ...x, rule, missing, optional, status: missing.length ? 'fail' : rule ? 'pass' : 'info', note: own ? 'Google does not show stars for reviews that a business publishes about itself.' : '' };
+    }).sort((a, b) => b.missing.length - a.missing.length || !!b.rule - !!a.rule);
+  }
+
+  // ---------- Local SEO ----------
+  const PLACES = { ...SHORT, in: 'indiana', or: 'oregon', me: 'maine', hi: 'hawaii', ok: 'oklahoma' };
+  const LONG = Object.fromEntries(Object.entries(PLACES).filter(([k]) => k.length === 2 && !['la', 'sf', 'uk'].includes(k)).map(([k, v]) => [v, k]));
+  const NYC = ['nyc', 'new york city', 'new york', 'manhattan', 'brooklyn', 'queens', 'bronx', 'staten island'];
+  // Finds the business location in a text, and accepts short forms such as NYC or TX.
+  function findPlace(text, places) {
+    const names = new Set();
+    let abbr = [];
+    places.map(norm).filter(Boolean).forEach((p) => {
+      names.add(p);
+      if (NYC.includes(p)) NYC.forEach((x) => names.add(x));
+      if (PLACES[p]) { names.delete(p); names.add(PLACES[p]); abbr.push(p.toUpperCase()); }
+      if (LONG[p]) abbr.push(LONG[p].toUpperCase());
+    });
+    const hay = ' ' + norm(text) + ' ';
+    const hit = [...names].filter((x) => hay.includes(' ' + x + ' ')).sort((a, b) => b.length - a.length)[0];
+    if (hit) { const at = norm(text) === text.toLowerCase() ? text.toLowerCase().indexOf(hit) : -1; return at >= 0 ? text.substr(at, hit.length) : hit === 'nyc' ? 'NYC' : hit.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase()); }
+    // Two letters such as IN, OR or ME are also normal words, so they must be in capital letters.
+    return abbr.find((a) => new RegExp('(^|[^\\p{L}])' + a + '([^\\p{L}]|$)', 'u').test(text)) || '';
+  }
+  const digits = (t) => String(t || '').replace(/\D/g, '');
+  const samePhone = (a, b) => { const x = digits(a), y = digits(b), k = Math.min(x.length, y.length, 10); return k >= 7 && x.slice(-k) === y.slice(-k); };
+  function localReport(d, place) {
+    const L = d.local;
+    if (!L) return null;
+    const phones = [...L.phone.links, ...L.phone.page];
+    const page = { name: L.name.page, phone: phones[0] || '', address: L.address.match || L.address.found, hours: L.hours.page, email: L.email.page[0] || '' };
+    const where = (onPage, inSchema) => onPage && inSchema ? 'both' : onPage ? 'page' : inSchema ? 'schema' : '';
+    const agree = L.phone.schema && phones.length ? phones.some((p) => samePhone(p, L.phone.schema)) : null;
+    const rows = [
+      { id: 'name', label: 'Name', value: L.name.schema, where: where(page.name, L.name.schema) },
+      { id: 'phone', label: 'Phone', value: L.phone.schema || page.phone, where: where(page.phone, L.phone.schema), clickable: L.phone.links.length > 0 },
+      { id: 'address', label: 'Address', value: L.address.schema || L.address.found, where: where(page.address, L.address.schema) },
+      { id: 'email', label: 'Email', value: L.email.schema || page.email, where: where(page.email, L.email.schema) },
+      { id: 'hours', label: 'Hours', value: L.hours.schema || L.hours.page, where: where(page.hours, L.hours.schema) }
+    ];
+    const typed = (place || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const auto = [L.address.city, ...L.area, L.address.region].filter(Boolean);
+    const places = typed.length ? typed : auto;
+    const h1 = d.headings.filter((x) => x.level === 1).map((x) => x.text).join(' | ');
+    const spots = places.length ? [['Title', d.title], ['H1', h1], ['Description', d.description]].map(([name, text]) => ({ name, found: findPlace(text, places) })) : [];
+    return { isLocal: L.business || (!!(L.address.schema || L.address.found) && !!(L.phone.schema || phones.length)), rows, agree, places, typed: typed.length > 0, spots, phones };
+  }
+
+  // ---------- Page speed ----------
+  const SPEED = { lcp: [2500, 4000], cls: [0.1, 0.25], fcp: [1800, 3000], ttfb: [800, 1800] };
+  const speedStatus = (k, v) => v === null || v === undefined ? 'info' : v <= SPEED[k][0] ? 'pass' : v <= SPEED[k][1] ? 'warn' : 'fail';
+
+  const list = (l) => l.length < 3 ? l.join(' and ') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
+
+  function runChecks(d, keyword, place) {
     const out = [];
     const add = (id, area, name, level, status, found, fix) => out.push({ id, area, name, level, weight: WEIGHT[level], status, found, fix: fix || '' });
 
@@ -225,8 +308,9 @@
     const ext = d.links.filter((l) => l.kind === 'external').length;
     add('external', 'Links', 'External links', 'low', ext ? 'pass' : 'warn', ext ? n(ext, 'external link') + ' on the page.' : 'The page has no external links.', 'Link to one trusted source, such as an official website, where it helps the reader.');
 
-    const s = d.schema;
+    const s = d.schema, gaps = schemaReport(s.items).filter((x) => x.missing.length);
     if (s.errors.length) add('schema', 'Technical', 'Schema', 'low', 'fail', n(s.errors.length, 'schema block') + ' has a code error.', 'Correct the code and test it with the Rich Results Test. Search engines skip schema they cannot read.');
+    else if (gaps.length) add('schema', 'Technical', 'Schema', 'low', 'warn', gaps.slice(0, 3).map((x) => x.rule + ' has no ' + x.missing.join(' and no ')).join('. ') + '.', 'Add the missing required fields, so Google can use this schema. The Schema tab lists them.');
     else if (s.types.length) add('schema', 'Technical', 'Schema', 'low', 'pass', 'Found: ' + s.types.slice(0, 30).join(', ') + (s.types.length > 30 ? ' and ' + (s.types.length - 30) + ' more' : '') + '.');
     else add('schema', 'Technical', 'Schema', 'low', 'info', 'No schema was found. It is optional, but it can help you get rich results.');
 
@@ -236,6 +320,9 @@
     const big = d.images.filter((i) => i.big).length;
     const waiting = d.images.filter((i) => i.waiting).length;
     if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', (big ? n(big, 'image') + ' at least 3 times wider than shown.' : 'No image is 3 times wider than shown.') + (waiting ? ' ' + n(waiting, 'image') + ' had not loaded, so the size was not checked.' : ''), 'Resize the images to about the size they appear, then compress them or use WebP.');
+
+    const bare = d.images.filter((i) => i.noSize).length;
+    if (d.images.length) add('size', 'Images', 'Image width and height', 'low', bare ? 'warn' : 'pass', bare ? n(bare, 'image') + (bare === 1 ? ' has' : ' have') + ' no width and height.' : 'Images have a set size, so the page does not jump.', 'Add width and height to each image tag, so the page does not jump while it loads. The Images tab lists them.');
 
     add('sitemap', 'Technical', 'Sitemap', 'low', d.sitemaps.length ? 'pass' : 'warn', d.sitemaps.length ? 'A sitemap was found.' : 'No sitemap was found in robots.txt or at the usual address.', 'Create an XML sitemap, add it to robots.txt and submit it in Google Search Console.');
     add('lang', 'Technical', 'Page language', 'low', d.lang ? 'pass' : 'warn', d.lang ? 'Language is set to "' + d.lang + '".' : 'The page language is not set.', 'Add the language to the html tag, for example <html lang="en">.');
@@ -247,6 +334,23 @@
       const codes = d.hreflang.map((x) => x.lang.toLowerCase());
       if (new Set(codes).size !== codes.length) bad.push('a language is listed twice');
       add('hreflang', 'Technical', 'Hreflang', 'low', bad.length ? 'fail' : 'pass', bad.length ? 'Problem: ' + bad.join('; ') + '.' : n(codes.length, 'language version') + ' listed correctly.', 'List every language version once with a valid code, and include this page itself.');
+    }
+
+    // Local business. These checks only run when the page looks like it belongs to one.
+    const local = localReport(d, place);
+    if (local && local.isLocal) {
+      const L = d.local;
+      add('local-schema', 'Local', 'Local business schema', 'low', L.business ? 'pass' : 'warn', L.business ? 'Found: ' + (L.type || 'LocalBusiness') + '.' : 'No LocalBusiness schema was found.', 'Add LocalBusiness schema, or a closer type such as GeneralContractor, with the name, address and phone.');
+      add('local-phone', 'Local', 'Clickable phone number', 'low', L.phone.links.length ? 'pass' : 'warn', L.phone.links.length ? 'People can tap the phone number to call.' : local.phones.length ? 'The phone number is on the page, but people cannot tap it.' : 'No phone number was found on the page.', 'Link the phone number with a tel: address, so mobile visitors can call with one tap.');
+      if (local.agree !== null) add('local-match', 'Local', 'Same phone everywhere', 'medium', local.agree ? 'pass' : 'warn', local.agree ? 'The phone number on the page and in the schema is the same.' : 'The schema has ' + L.phone.schema + ', but the page shows ' + local.phones[0] + '.', 'Use the same number in both places. If you use a call tracking number on purpose, you can ignore this.');
+      if (local.spots.length) {
+        const no = local.spots.filter((x) => !x.found).map((x) => x.name === 'Title' || x.name === 'Description' ? x.name.toLowerCase() : x.name);
+        const main = local.spots.some((x) => x.name !== 'Description' && !x.found);
+        const text = no.length ? 'The location is missing in the ' + list(no) + '.' : 'The location is in the title, H1 and description.';
+        // An article does not have to name the location of the business.
+        if (L.article) add('local-place', 'Local', 'Location in title and H1', 'low', 'info', text + ' This page is an article, so that can be fine.');
+        else add('local-place', 'Local', 'Location in title and H1', 'low', main ? 'warn' : 'pass', text, 'If this page should rank in ' + local.places[0] + ', name the place in the ' + list(no) + '.');
+      }
     }
 
     // Keyword
@@ -286,9 +390,9 @@
     // Without a real problem or a high priority warning, there is nothing to fix first.
     const serious = (c) => c.level === 'critical' || c.level === 'high' || (c.level === 'medium' && c.status === 'fail');
     const topTitle = !top.length ? 'Nothing to fix' : top.some(serious) ? 'Fix these first' : 'Small improvements';
-    return { score, checks: out, top, topTitle, index: idx };
+    return { score, checks: out, top, topTitle, index: idx, local };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, shortUrl, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
 })(typeof self !== 'undefined' ? self : this);

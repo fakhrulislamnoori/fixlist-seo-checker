@@ -132,3 +132,41 @@ test('an H1 added by another extension is explained', () => {
   const c = C.runChecks({ ...base(), headings: [{ level: 1, text: 'Real' }, { level: 1, text: 'Injected', added: true }] }, '').checks.find((x) => x.id === 'h1');
   assert.equal(c.status, 'warn'); assert.match(c.found, /not in the original HTML: "Injected"/);
 });
+
+test('schema: missing required and optional fields, and one of several is enough', () => {
+  const x = (types, props) => C.schemaReport([{ types, props, json: '' }])[0];
+  assert.deepEqual(x(['GeneralContractor', 'Organization'], ['name']).missing, ['address']);
+  assert.equal(x(['GeneralContractor'], ['name', 'address', 'openingHours']).status, 'pass');
+  assert.ok(!x(['LocalBusiness'], ['name', 'address', 'openingHours']).optional.some((p) => /openingHours/.test(p)));
+  assert.deepEqual(x(['Product'], ['name']).missing, ['offers or review or aggregateRating']);
+  assert.equal(x(['BlogPosting'], ['headline']).rule, 'Article'); assert.equal(x(['Organization'], []).status, 'pass');
+  assert.equal(x(['OnlineStore'], ['name']).rule, ''); assert.equal(x(['ImageObject'], []).status, 'info');
+  assert.match(x(['Plumber'], ['name', 'address', 'aggregateRating']).note, /stars/);
+  const d = base(); d.schema.items = [{ types: ['Plumber'], props: ['name'], json: '' }];
+  assert.equal(status(d, 'schema'), 'warn');
+});
+test('places: short forms are accepted, and small words are not places', () => {
+  assert.equal(C.findPlace('#1 General Contractor In NYC', ['Brooklyn', 'NY']), 'NYC');
+  assert.ok(C.findPlace('Contractor In New York City', ['Brooklyn']));
+  assert.equal(C.findPlace('Roofing in Austin, TX', ['Dallas', 'TX']), 'TX');
+  assert.equal(C.findPlace('Roofing in the city or near it', ['Portland', 'OR']), '');
+  assert.equal(C.findPlace('We work in every home', ['Fishers', 'IN']), '');
+  assert.ok(C.findPlace('Kitchens in Springfield, Illinois', ['IL']));
+});
+const local = (x) => ({ business: true, organization: false, type: 'GeneralContractor', article: false, name: { schema: 'Example Contractor', page: true }, phone: { schema: '+1 (555) 010-2030', links: ['+15550102030'], page: [] }, email: { schema: '', page: [] },
+  address: { schema: '1 Main St, Springfield, IL', street: '1 Main St', city: 'Springfield', region: 'IL', zip: '', found: '', match: true }, hours: { schema: '', page: '' }, area: [], profiles: [], ...x });
+test('local checks run only for a local business page', () => {
+  assert.equal(C.runChecks(base(), '').checks.filter((c) => c.area === 'Local').length, 0);
+  const d = { ...base(), local: local() };
+  assert.equal(status(d, 'local-match'), 'pass'); assert.equal(status(d, 'local-phone'), 'pass'); assert.equal(status(d, 'local-place'), 'warn');
+  d.title = 'Kitchen Remodeling in Springfield | Example'; d.headings[0].text = 'Springfield Kitchen Remodeling';
+  assert.equal(status(d, 'local-place'), 'pass');
+  assert.equal(status({ ...d, local: local({ phone: { schema: '555 999 0000', links: ['5550102030'], page: [] } }) }, 'local-match'), 'warn');
+  assert.equal(status({ ...base(), local: local({ article: true }) }, 'local-place'), 'info');
+  assert.equal(C.runChecks({ ...base(), local: local() }, '', 'Chicago').local.spots[0].found, '');
+});
+test('speed levels follow Google\'s limits, and image size is a small warning', () => {
+  assert.equal(C.speedStatus('lcp', 2500), 'pass'); assert.equal(C.speedStatus('lcp', 2501), 'warn'); assert.equal(C.speedStatus('cls', 0.3), 'fail'); assert.equal(C.speedStatus('fcp', null), 'info');
+  const d = base(); d.images = [{ src: 'a', alt: 'a', noSize: true }];
+  assert.equal(status(d, 'size'), 'warn'); assert.ok(C.runChecks(d, '').score >= 98);
+});

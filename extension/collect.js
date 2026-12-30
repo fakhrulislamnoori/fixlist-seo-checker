@@ -5,7 +5,7 @@
   // The WordPress admin bar is only visible to logged-in users, so it is never part of the check.
   const real = (e) => !e.closest('#wpadminbar,' + COPY);
   // Review widgets add links that the website owner cannot edit.
-  const WIDGET = '.ti-widget,.trustpilot-widget,.jdgm-widget,.yotpo,.rplg,.sk-ww-google-reviews,[class*=elfsight-app]';
+  const WIDGET = '.ti-widget,.trustpilot-widget,.jdgm-widget,.yotpo,.rplg,.sk-ww-google-reviews,[class*=elfsight-app],#sb_instagram,.sbi,#cff';
   const SKIP = COPY + ',#wpadminbar,script,style,noscript,template,svg,iframe,object,nav,footer,aside,select,textarea,[role=navigation],[role=contentinfo],[aria-hidden=true],#onetrust-consent-sdk,#CybotCookiebotDialog,#cookie-law-info-bar,.cookie-banner,.cookie-notice,[role=tooltip],' +
     // Trustindex adds dates, tooltips and buttons to its reviews only after they scroll into view.
     '.ti-with-tooltip,.ti-verified-tooltip,.ti-read-more';
@@ -66,6 +66,38 @@
     } catch { return null; } finally { clearTimeout(t); }
   }
 
+  // Page speed for this visit. Chrome keeps these numbers, so they can be read after the page has loaded.
+  function entries(type) {
+    return new Promise((done) => {
+      const all = [];
+      try {
+        const o = new PerformanceObserver((l) => all.push(...l.getEntries()));
+        o.observe({ type, buffered: true });
+        setTimeout(() => { all.push(...o.takeRecords()); o.disconnect(); done(all); }, 250);
+      } catch { done(all); }
+    });
+  }
+  async function speedOf(nav) {
+    const [lcps, shifts] = await Promise.all([entries('largest-contentful-paint'), entries('layout-shift')]);
+    const lcp = lcps[lcps.length - 1], fcp = performance.getEntriesByName('first-contentful-paint')[0];
+    // Google counts the worst group of shifts: at most 1 second apart and 5 seconds long. Shifts right after a click do not count.
+    let cls = 0, sum = 0, first = 0, last = 0;
+    shifts.filter((x) => !x.hadRecentInput).sort((a, b) => a.startTime - b.startTime).forEach((x) => {
+      if (sum && x.startTime - last < 1000 && x.startTime - first < 5000) sum += x.value; else { sum = x.value; first = x.startTime; }
+      last = x.startTime; cls = Math.max(cls, sum);
+    });
+    const start = nav ? nav.activationStart || 0 : 0;
+    const el = lcp && lcp.element;
+    const states = performance.getEntriesByType('visibility-state');
+    return {
+      lcp: lcp ? Math.max(0, Math.round(lcp.startTime - start)) : null, cls: Math.round(cls * 1000) / 1000,
+      fcp: fcp ? Math.max(0, Math.round(fcp.startTime - start)) : null, ttfb: nav && nav.responseStart ? Math.max(0, Math.round(nav.responseStart - start)) : null,
+      hidden: !!states.length && states[0].name === 'hidden' && !start,
+      item: el ? { tag: el.localName, text: lcp.url ? '' : clean(el.textContent).slice(0, 90), src: (lcp.url || '').slice(0, 600), lazy: el.localName === 'img' && el.loading === 'lazy' } : null,
+      blocking: performance.getEntriesByType('resource').filter((x) => x.renderBlockingStatus === 'blocking').map((x) => ({ src: x.name.slice(0, 300), type: /\.css([?#]|$)/i.test(x.name) || x.initiatorType === 'link' ? 'CSS' : 'JavaScript' })).slice(0, 60)
+    };
+  }
+
   const root = rootOf(document);
   const lines = linesOf(root);
   const text = clean(lines);
@@ -116,6 +148,13 @@
       content: !!root && root.contains(a) && !a.closest('nav,footer,aside,[role=navigation]') && !(a.closest('header') && !a.closest('main,article')) };
   });
 
+  // An image without a size can push the text down while it loads. A size set in CSS is fine too.
+  const noSize = (img, box) => {
+    if (!box.width || !box.height || (img.getAttribute('width') && img.getAttribute('height')) || img.closest(WIDGET)) return false;
+    const css = getComputedStyle(img);
+    if (/absolute|fixed/.test(css.position) || !/^auto$/.test(css.aspectRatio || 'auto')) return false;
+    try { return img.computedStyleMap().get('height').toString() === 'auto'; } catch { return false; }
+  };
   const images = [...document.querySelectorAll('img')].filter(real).map((img) => {
     const box = img.getBoundingClientRect();
     let src = img.currentSrc || img.src || '';
@@ -128,33 +167,118 @@
     return { src: src.slice(0, 600), alt: img.getAttribute('alt'),
       decorative: ['presentation', 'none'].includes(img.getAttribute('role')) || !!img.closest('[aria-hidden=true]') || !!img.getAttribute('aria-label'),
       // Lazy images load only when they come near the screen, so their size is unknown until then.
+      noSize: noSize(img, box),
       waiting: box.width > 0 && (holder || (img.loading === 'lazy' && !img.complete)),
       w: holder ? 0 : img.naturalWidth, h: holder ? 0 : img.naturalHeight, shown: Math.round(box.width),
       broken: !holder && !!(img.getAttribute('src') || img.currentSrc) && !svg && img.complete && img.naturalWidth === 0,
       big: !holder && !svg && box.width > 0 && img.naturalWidth >= box.width * 3 && img.naturalWidth - box.width >= 400 };
   }).filter((i) => i.src && !(i.w === 1 && i.h === 1));
 
-  const schema = { types: [], errors: [] };
+  const schema = { types: [], errors: [], items: [] };
+  const nodes = [];
   const addType = (o) => {
     if (Array.isArray(o)) return o.forEach(addType);
     if (!o || typeof o !== 'object') return;
     if (o['@type']) schema.types.push(...[].concat(o['@type']).map(String));
     Object.entries(o).forEach(([k, v]) => { if (k !== '@type' && v && typeof v === 'object') addType(v); });
   };
+  const topLevel = (o) => {
+    if (Array.isArray(o)) return o.forEach(topLevel);
+    if (!o || typeof o !== 'object') return;
+    if (o['@graph']) topLevel(o['@graph']);
+    if (o['@type']) nodes.push(o);
+  };
   document.querySelectorAll('script[type="application/ld+json" i]').forEach((s) => {
     const code = s.textContent.replace(/^\s*(\/\*\s*)?<!\[CDATA\[(\s*\*\/)?/, '').replace(/(\/\*\s*)?\]\]>(\s*\*\/)?\s*$/, '').replace(/^\s*<!--/, '').replace(/-->\s*$/, '').trim();
     if (!code) return;
-    try { addType(JSON.parse(code)); } catch (e) { schema.errors.push(String(e.message).slice(0, 160)); }
+    try { const j = JSON.parse(code); addType(j); topLevel(j); } catch (e) { schema.errors.push(String(e.message).slice(0, 160)); }
   });
+  // Plugins often describe one thing in two places with the same @id. Google reads them together, so FixList does too.
+  const joined = new Map(), list = [];
+  nodes.forEach((o) => {
+    const old = o['@id'] && joined.get(o['@id']);
+    if (old) { old['@type'] = [...new Set([].concat(old['@type'], o['@type']))]; Object.entries(o).forEach(([k, v]) => { if (!(k in old)) old[k] = v; }); return; }
+    const copy = { ...o };
+    if (o['@id']) joined.set(o['@id'], copy);
+    list.push(copy);
+  });
+  // Reads the fields of schema that is written in the HTML tags (microdata).
+  const micro = (el) => {
+    const o = { '@type': el.getAttribute('itemtype').trim().split(/\s+/).map((t) => t.split(/[/#]/).pop()) };
+    el.querySelectorAll('[itemprop]').forEach((p) => {
+      if (p.parentElement.closest('[itemscope]') !== el) return;
+      const v = p.hasAttribute('itemscope') ? (p.hasAttribute('itemtype') ? micro(p) : clean(p.textContent)) : p.getAttribute('content') || p.getAttribute('datetime') || p.getAttribute('href') || p.getAttribute('src') || clean(p.textContent);
+      p.getAttribute('itemprop').split(/\s+/).forEach((k) => { if (k && !(k in o)) o[k] = v; });
+    });
+    return o;
+  };
+  const inTags = [...document.querySelectorAll('[itemscope][itemtype]')].filter((e) => !e.hasAttribute('itemprop')).slice(0, 60).map(micro);
   document.querySelectorAll('[itemtype]').forEach((e) => schema.types.push(...e.getAttribute('itemtype').trim().split(/\s+/).map((t) => t.split(/[/#]/).pop())));
   schema.types = [...new Set(schema.types.filter(Boolean))].slice(0, 60);
+  const byId = (v) => (v && typeof v === 'object' && !Array.isArray(v) && v['@id'] && joined.get(v['@id'])) || v;
+  [...list.map((o) => [o, 'JSON-LD']), ...inTags.map((o) => [o, 'Microdata'])].slice(0, 80).forEach(([o, format]) => {
+    const empty = (v) => v === '' || v === null || v === undefined || (Array.isArray(v) && !v.length);
+    let json = JSON.stringify(o, null, 2);
+    if (json.length > 30000) json = json.slice(0, 30000) + '\n… (cut, too long to show)';
+    schema.items.push({ types: [].concat(o['@type']).map((t) => String(t).split(/[/#]/).pop()), format, props: Object.keys(o).filter((k) => !k.startsWith('@') && !empty(o[k])), name: typeof o.name === 'string' ? clean(o.name).slice(0, 120) : typeof o.headline === 'string' ? clean(o.headline).slice(0, 120) : '', json });
+  });
+
+  // ---------- Local business details ----------
+  const pageLines = linesOf(document.body, CODE).replace(/ *\n[\n ]*/g, '\n');
+  const pageText = clean(pageLines);
+  const BIZ = /Business|Contractor|Plumber|Electrician|Locksmith|Painter|Dentist|Physician|Attorney|LegalService|Notary|Restaurant|Bakery|Cafe|CoffeeShop|BarOrPub|Winery|Store|Shop|Salon|Spa|Gym|Hotel|Motel|Resort|Hostel|Lodging|Pharmacy|Hospital|Clinic|Optician|Library|ChildCare|DryCleaning|Laundry|RealEstateAgent|TravelAgency|InsuranceAgency|AccountingService|FinancialService|BankOrCreditUnion|MovingCompany|SelfStorage|AutoRepair|AutoDealer|AutoBodyShop|AutoWash|GasStation|ProfessionalService|EmergencyService|VeterinaryCare|MedicalOrganization|SportsActivityLocation|TouristInformationCenter|EmploymentAgency|AnimalShelter/;
+  const all = [...list, ...inTags], typesOf = (o) => [].concat(o['@type']).map((t) => String(t).split(/[/#]/).pop());
+  const most = (l) => l.sort((a, b) => Object.keys(b).length - Object.keys(a).length)[0];
+  const biz = most(all.filter((o) => typesOf(o).some((t) => BIZ.test(t)))), org = most(all.filter((o) => typesOf(o).includes('Organization')));
+  const who = biz || org || {};
+  const str = (v) => { v = byId([].concat(v)[0]); return typeof v === 'string' || typeof v === 'number' ? clean(String(v)) : v && typeof v === 'object' ? clean(String(v.name || v['@value'] || '')) : ''; };
+  const addr = byId([].concat(who.address || [])[0]);
+  const parts = addr && typeof addr === 'object' ? { street: str(addr.streetAddress), city: str(addr.addressLocality), region: str(addr.addressRegion), zip: str(addr.postalCode) } : { street: '', city: '', region: '', zip: '' };
+  const contact = byId([].concat(who.contactPoint || [])[0]) || {};
+  const spec = [].concat(who.openingHoursSpecification || []).map(byId).filter((x) => x && x.opens);
+  const day = (d) => String(d).split('/').pop().slice(0, 3);
+  const hoursText = [].concat(who.openingHours || []).map(String).join(', ') || spec.map((x) => [].concat(x.dayOfWeek || []).map((d) => day(d && d['@id'] || d)).join(', ') + ' ' + str(x.opens).slice(0, 5) + '–' + str(x.closes).slice(0, 5)).join('; ');
+  const hrefs = [...document.querySelectorAll('a[href]')].filter(real).map((a) => a.href);
+  const frames = [...document.querySelectorAll('iframe')].map((f) => f.getAttribute('src') || f.getAttribute('data-src') || f.getAttribute('data-lazy-src') || f.getAttribute('data-litespeed-src') || '');
+  const unique = (l) => [...new Set(l.filter(Boolean))];
+  const digits = (t) => t.replace(/\D/g, '');
+  const tels = unique(hrefs.filter((x) => /^tel:/i.test(x)).map((x) => { try { return decodeURIComponent(x.slice(4)).trim(); } catch { return x.slice(4); } }));
+  const typed = unique((pageText.match(/(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\b\d{3})[\s.-]?\d{3,4}[\s.-]\d{3,4}\b/g) || []).map((x) => x.trim())).filter((x) => digits(x).length >= 9 && digits(x).length <= 14);
+  const street = pageLines.match(/\b\d{1,6}[A-Za-z]?(?:-\d{1,5})? (?:[NSEW]\.? )?[\p{L}\d][\p{L}\d.'’ -]{1,40}?\b(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|place|pl|parkway|pkwy|highway|hwy|way|terrace|ter|circle|cir|square|sq|broadway|turnpike|tpke)\b\.?[^\n]{0,50}?(?:\n?[^\n]{0,40}?\b[A-Z]{2}\.?,? \d{5}(?:-\d{4})?|\n?[^\n]{0,40}?\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\b)/iu);
+  const tag = [...document.querySelectorAll('address')].filter(real).map((e) => textOf(e) || clean(e.textContent)).find((t) => /\d/.test(t) && t.length < 200);
+  const simple = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\bstreet\b/g, 'st').replace(/\bavenue\b/g, 'ave').replace(/\broad\b/g, 'rd').replace(/\bboulevard\b/g, 'blvd').replace(/\bdrive\b/g, 'dr').replace(/\bsuite\b/g, 'ste').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const onPage = (t) => !!t && simple(pageText).includes(simple(t));
+  const mapHost = /(google\.[a-z.]+\/maps|maps\.google\.|goo\.gl\/maps|maps\.app\.goo\.gl)/i;
+  const NETS = [['Facebook', /(^|\.)facebook\.com$/], ['Instagram', /(^|\.)instagram\.com$/], ['LinkedIn', /(^|\.)linkedin\.com$/], ['X', /(^|\.)(twitter|x)\.com$/], ['YouTube', /(^|\.)youtube\.com$/], ['TikTok', /(^|\.)tiktok\.com$/], ['Pinterest', /(^|\.)pinterest\.[a-z.]+$/], ['Yelp', /(^|\.)yelp\.[a-z.]+$/], ['BBB', /(^|\.)bbb\.org$/], ['Angi', /(^|\.)(angi|angieslist)\.com$/], ['Houzz', /(^|\.)houzz\.[a-z.]+$/], ['Thumbtack', /(^|\.)thumbtack\.com$/], ['HomeAdvisor', /(^|\.)homeadvisor\.com$/], ['Nextdoor', /(^|\.)nextdoor\.com$/], ['Trustpilot', /(^|\.)trustpilot\.com$/], ['Tripadvisor', /(^|\.)tripadvisor\.[a-z.]+$/]];
+  // Share buttons and single posts are not profiles.
+  const profile = (u) => { try { const x = new URL(u); if (x.pathname.length < 2 || /\/(sharer?|share-offsite|sharearticle|intent|pin\/create|p|reel|reels|posts|watch|embed|status|hashtag|explore)(\/|\.|$)/i.test(x.pathname) || /[?&](u|url|text)=/.test(x.search)) return ''; const n = NETS.find(([, re]) => re.test(x.hostname)); return n ? n[0] : ''; } catch { return ''; } };
+  const same = [].concat(who.sameAs || []).filter((u) => typeof u === 'string');
+  const profiles = NETS.map(([name]) => ({ name, page: hrefs.find((u) => profile(u) === name) || '', schema: same.find((u) => profile(u) === name) || '' })).filter((x) => x.page || x.schema);
+  const area = [].concat(who.areaServed || []).map(str).filter(Boolean).slice(0, 40);
+  const hoursPage = pageLines.match(/[^\n]*(?:\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\bdaily\b|\bevery ?day\b|\bopen\b)[^\n]*\n?[^\n]{0,40}?\d{1,2}(?::\d{2})? ?(?:a\.?m\.?|p\.?m\.?)?\s?(?:-|–|—|to)\s?\d{1,2}(?::\d{2})? ?(?:a\.?m|p\.?m)?[^\n]*/i) || pageLines.match(/[^\n]*\b(?:24\/7|24 hours)\b[^\n]*/i);
+  const name = str(who.name);
+  const local = {
+    business: !!biz, organization: !!org, type: biz ? typesOf(biz).filter((t) => t !== 'Organization')[0] || '' : '',
+    name: { schema: name, page: onPage(name) },
+    phone: { schema: str(who.telephone) || str(contact.telephone), links: tels.slice(0, 20), page: typed.slice(0, 20) },
+    email: { schema: str(who.email).replace(/^mailto:/i, '') || str(contact.email), page: unique([...hrefs.filter((x) => /^mailto:/i.test(x)).map((x) => { try { return decodeURIComponent(x.slice(7).split('?')[0]); } catch { return ''; } }), ...(pageText.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi) || [])].map((x) => x.toLowerCase())).slice(0, 10) },
+    address: { schema: typeof addr === 'string' ? clean(addr) : [parts.street, parts.city, [parts.region, parts.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '), ...parts, found: clean((street && street[0]) || tag || '').slice(0, 200), match: parts.street ? onPage(parts.street) : typeof addr === 'string' && onPage(addr) },
+    hours: { schema: hoursText.slice(0, 300), page: clean(hoursPage ? hoursPage[0] : '').slice(0, 160) },
+    mapEmbed: frames.find((u) => mapHost.test(u)) || '', mapLink: hrefs.find((u) => mapHost.test(u)) || str(who.hasMap),
+    review: hrefs.find((u) => /g\.page\/r\/|search\.google\.com\/local\/writereview/i.test(u)) || '',
+    profiles, area, article: /article/i.test(metas(document, 'og:type')[0] || '') || schema.types.some((t) => /^(Article|BlogPosting|NewsArticle)$/.test(t))
+  };
 
   const social = {};
-  ['og:title', 'og:description', 'og:image', 'og:type', 'og:url', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image'].forEach((k) => { social[k] = metas(document, k)[0] || ''; });
+  ['og:title', 'og:description', 'og:image', 'og:type', 'og:url', 'og:site_name', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image'].forEach((k) => { social[k] = metas(document, k)[0] || ''; });
 
-  const [page, robots] = await Promise.all([
+  ['og:image', 'twitter:image'].forEach((k) => { if (social[k]) social[k] = abs(social[k]); });
+
+  const nav = performance.getEntriesByType('navigation')[0];
+  const [page, robots, speed] = await Promise.all([
     get(location.href.split('#')[0], { cache: 'force-cache' }),
-    get(location.origin + '/robots.txt')
+    get(location.origin + '/robots.txt'),
+    speedOf(nav)
   ]);
   const robotsOk = robots && robots.ok && !/^\s*</.test(robots.body);
   let sitemaps = robotsOk ? [...robots.body.matchAll(/^\s*sitemap\s*:\s*(\S+)/gim)].map((m) => m[1]) : [];
@@ -174,7 +298,6 @@
     const h1s = headings.filter((x) => x.level === 1);
     if (h1s.length > original.length) h1s.forEach((x) => { x.added = !original.includes(key(x.text)); });
   }
-  const nav = performance.getEntriesByType('navigation')[0];
   // Some sites change pages without loading them again. Then tags from the previous page can stay behind.
   const place = (u) => { try { return new URL(u).pathname.replace(/\/+$/, ''); } catch { return ''; } };
   const moved = !!nav && /^https?:/.test(nav.name) && place(nav.name) !== place(location.href);
@@ -190,7 +313,7 @@
     sitemaps: sitemaps.slice(0, 20), raw,
     lang: clean(document.documentElement.lang), viewport: metas(document, 'viewport')[0] || '',
     hreflang: [...document.querySelectorAll('link[rel~="alternate" i][hreflang]')].map((l) => ({ lang: clean(l.getAttribute('hreflang')), href: abs(l.getAttribute('href') || '') })),
-    headings, links, images, schema, social, wordCount: words.length, pageWords: wordsOf(clean(linesOf(document.body, CODE))).length,
+    headings, links, images, schema, social, local, speed, wordCount: words.length, pageWords: wordsOf(pageText).length,
     text: lines.replace(/ *\n[\n ]*/g, '\n').trim().slice(0, 400000), intro
   };
 })();

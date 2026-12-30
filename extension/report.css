@@ -40,3 +40,6 @@ h3{font-size:14px;margin:16px 0 4px;break-after:avoid}
 @media print{body{background:#fff}.bar{display:none}main{margin:0;padding:0;max-width:none;zoom:var(--fit,1)}}
 .measure main{margin:0;padding:0;max-width:none;width:680px}
 tbody tr:nth-child(2),tbody tr:nth-last-child(-n+2){break-before:avoid}
+.speed td:first-child{width:270px}
+.speed td:nth-child(2){font-weight:600}
+.small{font-size:12px;margin-top:4px}

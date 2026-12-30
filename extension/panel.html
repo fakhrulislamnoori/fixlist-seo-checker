@@ -20,18 +20,23 @@
 </main>
 <div id="app" hidden>
   <div class="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" id="t-summary" aria-controls="p-summary" aria-selected="true" type="button">Summary</button>
-    <button role="tab" id="t-snippet" aria-controls="p-snippet" aria-selected="false" tabindex="-1" type="button">Snippet</button>
-    <button role="tab" id="t-content" aria-controls="p-content" aria-selected="false" tabindex="-1" type="button">Content</button>
-    <button role="tab" id="t-images" aria-controls="p-images" aria-selected="false" tabindex="-1" type="button">Images</button>
-    <button role="tab" id="t-links" aria-controls="p-links" aria-selected="false" tabindex="-1" type="button">Links &amp; Tech</button>
-    <button role="tab" id="t-report" aria-controls="p-report" aria-selected="false" tabindex="-1" type="button">Report</button>
+    <button role="tab" id="t-summary" aria-controls="p-summary" aria-selected="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h7"/></svg><span>Summary</span></button>
+    <button role="tab" id="t-snippet" aria-controls="p-snippet" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13zM15.5 15.5 21 21"/></svg><span>Snippet</span></button>
+    <button role="tab" id="t-content" aria-controls="p-content" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 5v3M19 5v3M12 5v14M9 19h6"/></svg><span>Content</span></button>
+    <button role="tab" id="t-images" aria-controls="p-images" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01"/></svg><span>Images</span></button>
+    <button role="tab" id="t-links" aria-controls="p-links" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500"/></svg><span>Links</span></button>
+    <button role="tab" id="t-tech" aria-controls="p-tech" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.500 5l-3 14"/></svg><span>Technical</span></button>
+    <button role="tab" id="t-speed" aria-controls="p-speed" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8.500 8.500 0 1 1 16 0M12 15l4-5"/></svg><span>Speed</span></button>
+    <button role="tab" id="t-schema" aria-controls="p-schema" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H7.500A2.500 2.500 0 0 0 5 6.500V9.500L3.500 12 5 14.500v3A2.500 2.500 0 0 0 7.500 20H9M15 4h1.500A2.500 2.500 0 0 1 19 6.500V9.500l1.500 2.500-1.500 2.500v3a2.500 2.500 0 0 1-2.500 2.500H15"/></svg><span>Schema</span></button>
+    <button role="tab" id="t-local" aria-controls="p-local" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 1 0-14 0C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/></svg><span>Local</span></button>
+    <button role="tab" id="t-social" aria-controls="p-social" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM17 8.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM17 20.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9.200 10.800l5.600-3.400M9.200 13.200l5.600 3.400"/></svg><span>Social</span></button>
+    <button role="tab" id="t-report" aria-controls="p-report" aria-selected="false" tabindex="-1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg><span>PDF report</span></button>
   </div>
-
+  <div id="views">
   <main id="p-summary" role="tabpanel" aria-labelledby="t-summary">
-    <section class="scorebox">
-      <div class="score"><span id="score"></span><small>out of 100</small></div>
-      <div id="index-answer" class="index-answer"></div>
+    <section class="hero">
+      <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle id="ring" cx="50" cy="50" r="43" pathLength="100"/></svg><div><span id="score"></span><small>out of 100</small></div></div>
+      <div class="hero-text"><div id="index-answer" class="index-answer"></div><div id="chips" class="chips"></div></div>
     </section>
     <section id="details" aria-label="Page details"></section>
     <form id="kw-form" class="kw">
@@ -60,6 +65,11 @@
   <main id="p-content" role="tabpanel" aria-labelledby="t-content" hidden></main>
   <main id="p-images" role="tabpanel" aria-labelledby="t-images" hidden></main>
   <main id="p-links" role="tabpanel" aria-labelledby="t-links" hidden></main>
+  <main id="p-tech" role="tabpanel" aria-labelledby="t-tech" hidden></main>
+  <main id="p-speed" role="tabpanel" aria-labelledby="t-speed" hidden></main>
+  <main id="p-schema" role="tabpanel" aria-labelledby="t-schema" hidden></main>
+  <main id="p-local" role="tabpanel" aria-labelledby="t-local" hidden><form id="place-form" class="kw"><label for="place">City or area this page should rank in</label><div class="row"><input id="place" type="text" autocomplete="off"><button type="submit">Check</button></div></form><div id="local"></div></main>
+  <main id="p-social" role="tabpanel" aria-labelledby="t-social" hidden></main>
 
   <main id="p-report" role="tabpanel" aria-labelledby="t-report" hidden>
     <h2>Your details</h2>
@@ -74,8 +84,9 @@
     <button type="button" id="open-report" class="wide main">Open report</button>
     <p class="fine">The report opens in a new tab. Choose "Save as PDF" there.</p>
   </main>
+  <footer><p>Checks run in your browser. Nothing is sent to us. <a href="https://github.com/fakhrulislamnoori/fixlist-seo-checker/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy policy</a></p>Made by <a href="https://fakhrulislamnoori.com/" target="_blank" rel="noopener">Fakhrul Islam Noori</a></footer>
+  </div>
 </div>
-<footer><p>Checks run in your browser. Nothing is sent to us. <a href="https://github.com/fakhrulislamnoori/fixlist-seo-checker/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy policy</a></p>Made by <a href="https://fakhrulislamnoori.com/" target="_blank" rel="noopener">Fakhrul Islam Noori</a></footer>
 <div id="toast" role="status"></div>
 <script src="checks.js"></script>
 <script src="panel.js"></script>

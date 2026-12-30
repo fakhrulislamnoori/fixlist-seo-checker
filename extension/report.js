@@ -36,6 +36,13 @@ const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
   if (r.top.length) page.append(h('h2', '', r.topTitle), h('ol', '', r.top.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', c.found), h('p', '', forClient(c.fix)))))));
   const rows = [['Title', r.title, r.newTitle], ['Description', r.description, r.newDescription]].filter(([, a, z]) => z && a !== z);
   if (rows.length) page.append(h('h2', '', 'Suggested search snippet'), table('snip', ['', 'Current', 'Suggested'], rows.map(([k, a, z]) => h('tr', '', h('td', '', k), h('td', '', a || 'None'), h('td', '', z)))));
+  if (r.local) {
+    const on = { both: 'on the page and in the schema', page: 'on the page only', schema: 'in the schema only' };
+    page.append(h('h2', '', 'Local business details'), h('table', 'facts', h('tbody', '',
+      r.local.rows.map((x) => fact(x.label, x.value ? h('span', '', x.value, h('span', 'found', ' (' + on[x.where] + ')')) : 'Not found')),
+      r.local.spots.length ? fact('Location', r.local.spots.map((x) => x.name + ': ' + (x.found || 'missing')).join('    ')) : '')));
+  }
+  if (r.speed && r.speed.length) page.append(h('h2', '', 'Page speed'), h('table', 'facts speed', h('tbody', '', r.speed.map((x) => h('tr', '', h('td', '', x.name), h('td', x.status, x.value))))), h('p', 'found small', 'Measured on one computer during one visit. Good is up to 2.5 s for LCP, 0.1 for CLS, 1.8 s for FCP and 0.8 s for TTFB.'));
   if (r.evidence.length) {
     page.append(h('h2', '', 'Where to find the problems'));
     r.evidence.forEach((g) => page.append(h('h3', '', g.title), h('ul', 'where', g.items.map((x) => {
@@ -43,9 +50,9 @@ const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
       return h('li', '', name, x.times > 1 && ' × ' + x.times, x.note && h('span', 'found', x.note));
     })), g.more ? h('p', 'found more', 'And ' + g.more + ' more. Open FixList on the page to see them all.') : ''));
   }
-  ['Snippet', 'Content', 'Images', 'Keyword', 'Links', 'Technical'].forEach((area) => {
+  ['Snippet', 'Content', 'Images', 'Keyword', 'Links', 'Local', 'Technical'].forEach((area) => {
     const list = r.checks.filter((c) => c.area === area);
-    if (list.length) page.append(h('h2', '', { Snippet: 'Title and description', Technical: 'Technical SEO' }[area] || area), table('', ['Result', 'Check', 'What we found'], list.map((c) => h('tr', '', h('td', c.status, WORD[c.status]), h('td', '', c.name), h('td', '', c.found)))));
+    if (list.length) page.append(h('h2', '', { Snippet: 'Title and description', Local: 'Local SEO', Technical: 'Technical SEO' }[area] || area), table('', ['Result', 'Check', 'What we found'], list.map((c) => h('tr', '', h('td', c.status, WORD[c.status]), h('td', '', c.name), h('td', '', c.found)))));
   });
   page.append(h('p', 'fine', 'The score is a guide, not a Google score, and it does not predict rankings.' + (b.credit !== false ? ' Made with FixList.' : '')));
   await Promise.all([...page.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
