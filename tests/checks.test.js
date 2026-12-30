@@ -173,5 +173,5 @@ test('speed levels follow Google\'s limits, and image size is a small warning', 
 test('an area such as "Dallas, TX" is found as Dallas', () => {
   const d = { ...base(), title: 'Roof Repair in Dallas', local: local({ area: ['Dallas, TX', 'The Colony, TX'] }) };
   const r = C.runChecks(d, '').local;
-  assert.equal(r.spots[0].found, 'Dallas'); assert.deepEqual(r.places, ['Springfield', 'Dallas', 'Colony', 'IL']);
+  assert.equal(r.spots[0].found, 'Dallas'); assert.deepEqual(r.places, ['Springfield', 'Dallas', 'The Colony', 'IL']);
 });
