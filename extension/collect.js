@@ -290,6 +290,49 @@
     article: schema.types.some((t) => /^(Article|BlogPosting|NewsArticle|TechArticle)$/.test(t)) || document.body.classList.contains('single-post') || (/article/i.test(metas(document, 'og:type')[0] || '') && !!metas(document, 'article:published_time')[0] && !document.body.classList.contains('page'))
   };
 
+  // ---------- What the website is built with ----------
+  // Only clear signs count, such as the generator tag or the addresses of the site's own files. Otherwise the name stays empty.
+  const files = [...document.querySelectorAll('script[src],link[rel~="stylesheet" i][href],link[rel~="preload" i][href],link[rel~="modulepreload" i][href]')].map((e) => e.src || e.href).join('\n');
+  const maker = metas(document, 'generator').join(' | ');
+  const has = (q) => { try { return !!document.querySelector(q); } catch { return false; } };
+  const tech = ([
+    ['WordPress', /wordpress|elementor|woocommerce/i, /\/wp-(content|includes)\//, 'link[rel="https://api.w.org/"]'],
+    ['Shopify', /shopify/i, /cdn\.shopify\.com\/s\/files|\/cdn\/shop\/|cdn\/shopifycloud/, 'meta[name="shopify-checkout-api-token"],#shopify-features'],
+    ['Wix', /wix\.com/i, /static\.parastorage\.com/],
+    ['Squarespace', /squarespace/i, /(assets|static1?|definitions)\.(sqspcdn|squarespace)\.com/],
+    ['Webflow', /webflow/i, /website-files\.com\/.*webflow/, 'html[data-wf-site]'],
+    ['Framer', /framer/i, /framerusercontent\.com\/sites/],
+    ['Hostinger Website Builder', /hostinger/i, /assets\.zyrosite\.com/],
+    ['GoDaddy Website Builder', /go ?daddy/i, /img1\.wsimg\.com\/blobby/],
+    ['Duda', /\bduda\b/i, /(irp|static|lirp)\.cdn-website\.com/],
+    ['Weebly', /weebly/i, /editmysite\.com/],
+    ['HubSpot', /hubspot/i, /\/hs-fs\/hub\/|\/_hcms\//],
+    ['Joomla', /joomla/i, /\/media\/(jui|system\/js|vendor\/joomla)/],
+    ['Drupal', /drupal/i, /\/sites\/(default|all)\/(files|themes|modules)\//, '[data-drupal-selector]'],
+    ['Magento', /magento/i, /\/static\/version\d+\//, 'script[type="text/x-magento-init"]'],
+    ['PrestaShop', /prestashop/i],
+    ['BigCommerce', /bigcommerce/i, /cdn\d+\.bigcommerce\.com/],
+    ['OpenCart', /opencart/i, /catalog\/view\/(theme|javascript)\//],
+    ['Ghost', /^ghost\b/i],
+    ['Blogger', /blogger/i],
+    ['Tilda', /tilda/i, /tildacdn\.(com|net)|static\.tildacdn/],
+    ['Odoo', /odoo/i, /\/web\/assets\/.*web\.assets_frontend/],
+    ['TYPO3', /typo3/i, /\/typo3(temp|conf)\//],
+    ['Adobe Experience Manager', null, /\/etc\.clientlibs\//],
+    ['Salesforce Commerce Cloud', null, /\/on\/demandware\.static\//],
+    ['Next.js', /next\.js/i, /\/_next\/static\//, '#__next,script#__NEXT_DATA__'],
+    ['Nuxt', /nuxt/i, /\/_nuxt\//, '#__nuxt'],
+    ['Gatsby', /gatsby/i, null, '#___gatsby'],
+    ['Astro', /astro/i, /\/_astro\//, 'astro-island'],
+    ['SvelteKit', null, /\/_app\/immutable\//],
+    ['Docusaurus', /docusaurus/i], ['Hugo', /\bhugo\b/i], ['Jekyll', /jekyll/i], ['Eleventy', /eleventy/i],
+    ['Laravel', null, /\/livewire\/livewire/, '[wire\\:id]'],
+    ['Angular', null, null, '[ng-version]'],
+    ['ASP.NET', null, null, 'input#__VIEWSTATE'],
+    ['Vue.js', null, null, '[data-v-app]'],
+    ['React', null, null, '[data-reactroot]']
+  ].find(([, gen, file, el]) => (gen && gen.test(maker)) || (file && file.test(files)) || (el && has(el))) || [''])[0];
+
   const social = {};
   ['og:title', 'og:description', 'og:image', 'og:type', 'og:url', 'og:site_name', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image'].forEach((k) => { social[k] = metas(document, k)[0] || ''; });
 
@@ -334,7 +377,7 @@
     sitemaps: sitemaps.slice(0, 20), raw,
     lang: clean(document.documentElement.lang), viewport: metas(document, 'viewport')[0] || '',
     hreflang: [...document.querySelectorAll('link[rel~="alternate" i][hreflang]')].map((l) => ({ lang: clean(l.getAttribute('hreflang')), href: abs(l.getAttribute('href') || '') })),
-    headings, links, images, schema, social, local, speed, wordCount: words.length, ownWords: wordsOf(clean(ownLines)).length, ownText: ownLines.replace(/ *\n[\n ]*/g, '\n').trim().slice(0, 400000), pageWords: wordsOf(pageText).length,
+    headings, links, images, schema, social, local, speed, tech, wordCount: words.length, ownWords: wordsOf(clean(ownLines)).length, ownText: ownLines.replace(/ *\n[\n ]*/g, '\n').trim().slice(0, 400000), pageWords: wordsOf(pageText).length,
     text: lines.replace(/ *\n[\n ]*/g, '\n').trim().slice(0, 400000), intro
   };
 })();
