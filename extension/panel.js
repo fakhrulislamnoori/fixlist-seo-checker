@@ -143,7 +143,7 @@ function meter(el, text, [min, max], tooWide, byWidth) {
   const say = !len ? 'Empty' : len < min ? (min - len) + ' more to reach ' + min : len > max ? byWidth && !tooWide ? 'A little long, but it should fit in Google' : (len - max) + ' over the limit' : tooWide ? 'Good count, but wide letters may get cut off' : 'Good length';
   const kw = $('keyword').value.trim(), m = kw && C.norm(kw) ? C.matchKeyword(text, kw) : '';
   const bar = h('i'); bar.style.width = Math.min(100, len / max * 100) + '%';
-  el.replaceChildren(h('div', { class: 'bar ' + st }, bar), h('span', { class: st }, len + ' / ' + min + '–' + max + ' characters. ' + say + '.'), ...(m ? [h('span', { class: 'sub' }, icon(m === 'exact' ? 'pass' : m === 'partial' ? 'warn' : 'fail'), m === 'exact' ? ' Keyword is in the text' : m === 'partial' ? ' Keyword words are there, but not as a phrase' : ' Keyword is missing')] : []));
+  el.replaceChildren(h('div', { class: 'bar ' + st }, bar), h('span', { class: st }, len + ' / ' + min + '–' + max + ' characters. ' + say + '.'), ...(m ? [h('span', { class: 'sub' }, icon(m === 'exact' || m === 'place' ? 'pass' : m === 'partial' ? 'warn' : 'fail'), m === 'exact' ? ' Keyword is in the text' : m === 'place' ? ' ' + C.placeText(C.placeForm(text, kw)) : m === 'partial' ? ' Keyword words are there, but not as a phrase' : ' Keyword is missing')] : []));
 }
 function renderSnippet() {
   const t = $('new-title').value.replace(/\s+/g, ' ').trim(), d = $('new-desc').value.replace(/\s+/g, ' ').trim();

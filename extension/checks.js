@@ -42,8 +42,25 @@
   }
   const SHORT = Object.fromEntries(('nyc:new york city,ny:new york,nj:new jersey,la:los angeles,sf:san francisco,dc:washington,uk:united kingdom,usa:united states,uae:united arab emirates,' +
     'al:alabama,ak:alaska,az:arizona,ar:arkansas,ca:california,co:colorado,ct:connecticut,de:delaware,fl:florida,ga:georgia,id:idaho,il:illinois,ia:iowa,ks:kansas,ky:kentucky,md:maryland,ma:massachusetts,mi:michigan,mn:minnesota,ms:mississippi,mo:missouri,mt:montana,ne:nebraska,nv:nevada,nh:new hampshire,nm:new mexico,nc:north carolina,nd:north dakota,oh:ohio,pa:pennsylvania,ri:rhode island,sc:south carolina,sd:south dakota,tn:tennessee,tx:texas,ut:utah,vt:vermont,va:virginia,wa:washington,wv:west virginia,wi:wisconsin,wy:wyoming').split(',').map((x) => x.split(':')));
+  // The same keyword with the other form of a place: NYC and New York City, TX and Texas.
+  // Only whole phrases count, because short forms such as CA or MA mean nothing alone.
+  function placeForms(keyword) {
+    const k = ' ' + norm(keyword) + ' ', out = [];
+    if (k.trim().split(' ').length < 2) return out;
+    Object.entries(SHORT).forEach(([a, b]) => [[a, b], [b, a]].forEach(([from, to]) => {
+      if (!k.includes(' ' + from + ' ') || k.trim() === from) return;
+      // "New York City" has its own short form, so do not turn it into "NY City".
+      if (from === 'new york' && k.includes(' new york city ')) return;
+      const name = (x) => x === a ? x.toUpperCase() : x.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+      out.push({ phrase: k.replace(' ' + from + ' ', ' ' + to + ' ').trim(), from: name(from), to: name(to) });
+    }));
+    return out;
+  }
+  const placeForm = (text, keyword) => placeForms(keyword).find((f) => countKeyword(text, f.phrase));
+  const placeText = (f) => 'Found with "' + f.to + '" instead of "' + f.from + '".';
   function matchKeyword(text, keyword) {
     if (countKeyword(text, keyword)) return 'exact';
+    if (placeForm(text, keyword)) return 'place';
     // Not the exact phrase: look for the important words, and accept short forms such as NYC for New York City.
     const have = new Set(norm(text).split(' ')), all = norm(keyword).split(' ').filter(Boolean);
     [...have].forEach((w) => { if (SHORT[w]) SHORT[w].split(' ').forEach((x) => have.add(x)); });
@@ -397,16 +414,17 @@
     if (norm(kw)) {
       const place = (id, name, level, text, fix) => {
         const m = matchKeyword(text, kw);
-        add('kw-' + id, 'Keyword', 'Keyword in ' + name, level, m === 'exact' ? 'pass' : m === 'partial' ? 'warn' : 'fail',
-          m === 'exact' ? 'The exact keyword is there.' : m === 'partial' ? 'The main words are there, but not as the exact phrase.' : 'The keyword is not there.', fix);
+        add('kw-' + id, 'Keyword', 'Keyword in ' + name, level, m === 'exact' || m === 'place' ? 'pass' : m === 'partial' ? 'warn' : 'fail',
+          m === 'exact' ? 'The exact keyword is there.' : m === 'place' ? placeText(placeForm(text, kw)) : m === 'partial' ? 'The main words are there, but not as the exact phrase.' : 'The keyword is not there.', fix);
       };
       place('title', 'title', 'high', d.title, 'Put "' + kw + '" in the title, near the start, in a natural way.');
       place('h1', 'H1', 'high', h1Text.map((h) => h.text).join(' | '), 'Use "' + kw + '" in the H1 in a natural way.');
       place('desc', 'description', 'medium', d.description, 'Mention "' + kw + '" once in the meta description.');
       place('intro', 'first 50 words', 'medium', d.intro, 'Mention "' + kw + '" in the opening paragraph.');
       const h2 = d.headings.filter((h) => h.level === 2).map((h) => matchKeyword(h.text, kw));
-      const h2Status = h2.includes('exact') ? 'pass' : h2.includes('partial') ? 'warn' : 'fail';
-      add('kw-h2', 'Keyword', 'Keyword in an H2', 'medium', h2Status, h2Status === 'pass' ? 'At least one H2 has the exact keyword.' : h2Status === 'warn' ? 'An H2 has the main words, but not as the exact phrase.' : 'No H2 has the keyword.', 'Use "' + kw + '" in one H2 where it reads naturally.');
+      const h2Place = d.headings.filter((h) => h.level === 2).map((h) => placeForm(h.text, kw)).find(Boolean);
+      const h2Status = h2.includes('exact') || h2Place ? 'pass' : h2.includes('partial') ? 'warn' : 'fail';
+      add('kw-h2', 'Keyword', 'Keyword in an H2', 'medium', h2Status, h2.includes('exact') ? 'At least one H2 has the exact keyword.' : h2Place ? placeText(h2Place) : h2Status === 'warn' ? 'An H2 has the main words, but not as the exact phrase.' : 'No H2 has the keyword.', 'Use "' + kw + '" in one H2 where it reads naturally.');
       let path = new URL(d.url).pathname;
       try { path = decodeURIComponent(path); } catch { /* keep the encoded path */ }
       if (path === '/') add('kw-url', 'Keyword', 'Keyword in URL', 'low', 'info', 'This is the homepage, so the URL has no keyword.');
@@ -414,11 +432,11 @@
         const inUrl = matchKeyword(path, kw) !== 'none';
         add('kw-url', 'Keyword', 'Keyword in URL', 'low', inUrl ? 'pass' : 'info', inUrl ? 'The keyword is in the page address.' : 'The keyword is not in the page address. Do not change a live address only for this.');
       }
-      const altHit = d.images.some((i) => countKeyword(i.alt || '', kw));
+      const altHit = d.images.some((i) => /exact|place/.test(matchKeyword(i.alt || '', kw)));
       if (d.images.length) add('kw-alt', 'Keyword', 'Keyword in alt text', 'low', altHit ? 'pass' : 'info', altHit ? 'At least one image alt text has the keyword.' : 'No image alt text has the keyword. Use it only if it describes the image.');
-      const count = countKeyword(d.text, kw), size = norm(kw).split(' ').length, share = wc ? count * size / wc * 100 : 0;
+      const exact = countKeyword(d.text, kw), count = exact + placeForms(kw).reduce((sum, f) => sum + countKeyword(d.text, f.phrase), 0), size = norm(kw).split(' ').length, share = wc ? count * size / wc * 100 : 0;
       const heavy = count >= 8 && share > 4;
-      add('kw-count', 'Keyword', 'Keyword use', 'medium', !count || heavy ? 'warn' : 'pass', 'Used ' + n(count, 'time') + ' in the main content' + (heavy ? ', which looks like too much.' : '.'), heavy ? 'Replace some of them with other words that mean the same.' : 'Use "' + kw + '" a few times where it fits naturally.');
+      add('kw-count', 'Keyword', 'Keyword use', 'medium', !count || heavy ? 'warn' : 'pass', 'Used ' + n(count, 'time') + ' in the main content' + (heavy ? ', which looks like too much.' : '.') + (count > exact ? ' ' + (count - exact) + ' of them with the other form of the place name.' : ''), heavy ? 'Replace some of them with other words that mean the same.' : 'Use "' + kw + '" a few times where it fits naturally.');
     }
 
     const scored = out.filter((c) => c.status in VALUE);
@@ -433,6 +451,6 @@
     return { score, checks: out, top, more, topTitle, index: idx, local };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, placeForm, placeText, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
 })(typeof self !== 'undefined' ? self : this);

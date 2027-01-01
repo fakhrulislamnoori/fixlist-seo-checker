@@ -100,7 +100,7 @@ test('report addresses are short and have no tracking parts', () => {
 test('close keyword matches: filler words and short forms', () => {
   const m = C.matchKeyword;
   assert.equal(m('A licensed general contractor serving all of NYC', 'General Contractor In NYC'), 'partial');
-  assert.equal(m('General Contractor In New York City', 'General Contractor In NYC'), 'partial');
+  assert.equal(m('General Contractor In New York City', 'General Contractor In NYC'), 'place');
   assert.equal(m('NYC masonry contractor', 'Masonry Contractor In New York City'), 'partial');
   assert.equal(m('Stucco is an old exterior finish', 'What Is Stucco'), 'partial');
   assert.equal(m('Roof repair in Austin, Texas', 'roof repair austin tx'), 'partial');
@@ -202,4 +202,21 @@ test('a business that serves whole countries does not need its city in the title
   assert.equal(status(abroad, 'local-place'), 'info');
   assert.equal(status({ ...base(), local: local({ area: ['Shelbyville'] }) }, 'local-place'), 'warn');
   assert.equal(C.runChecks(abroad, '', 'Springfield').checks.find((x) => x.id === 'local-place').status, 'warn');
+});
+
+test('the other form of a place name counts as the same keyword', () => {
+  const kw = 'Roof Inspection in New York City';
+  assert.equal(C.matchKeyword('Reliable Roof Inspection In NYC', kw), 'place');
+  assert.equal(C.matchKeyword('Roof Inspection in New York City', kw), 'exact');
+  assert.equal(C.matchKeyword('Roof inspection in New York City', 'roof inspection in nyc'), 'place');
+  assert.equal(C.matchKeyword('Plumber in Dallas, TX', 'plumber in dallas texas'), 'place');
+  assert.equal(C.matchKeyword('Roof and wall inspection in NYC', kw), 'partial');
+  assert.equal(C.matchKeyword('Roof repair in our area', 'roof repair Indiana'), 'none');
+  assert.equal(C.matchKeyword('CA', 'California'), 'none');
+  const d = { ...base(), headings: [{ level: 1, text: 'Reliable Roof Inspection In NYC' }, { level: 2, text: 'Our Roof Inspection in NYC' }], text: 'We offer roof inspection in NYC. Book a roof inspection in New York City today.' };
+  const c = (id) => C.runChecks(d, kw).checks.find((x) => x.id === id);
+  assert.equal(c('kw-h1').status, 'pass');
+  assert.equal(c('kw-h1').found, 'Found with "NYC" instead of "New York City".');
+  assert.equal(c('kw-h2').status, 'pass');
+  assert.equal(c('kw-count').found, 'Used 2 times in the main content. 1 of them with the other form of the place name.');
 });
