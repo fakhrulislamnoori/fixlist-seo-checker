@@ -196,3 +196,10 @@ test('schema values are written as readable lines', () => {
   assert.equal(C.schemaValue('Shampoo C1 &amp;#8211; 250ml'), 'Shampoo C1 – 250ml');
   assert.equal(C.shareImage(1200, 630).status, 'pass'); assert.equal(C.shareImage(300, 300).status, 'warn');
 });
+
+test('a business that serves whole countries does not need its city in the title', () => {
+  const abroad = { ...base(), local: local({ area: ['United States', 'United Kingdom', 'Canada'] }) };
+  assert.equal(status(abroad, 'local-place'), 'info');
+  assert.equal(status({ ...base(), local: local({ area: ['Shelbyville'] }) }, 'local-place'), 'warn');
+  assert.equal(C.runChecks(abroad, '', 'Springfield').checks.find((x) => x.id === 'local-place').status, 'warn');
+});

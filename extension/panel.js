@@ -473,7 +473,7 @@ async function openReport(full) {
     url: data.url, moved: data.moved, title: data.title, description: data.description, newTitle: $('new-title').value.trim(), newDescription: $('new-desc').value.trim(),
     facts: { levels: [1, 2, 3, 4, 5, 6].map((n) => data.headings.filter((x) => x.level === n).length), words: data.wordCount, images: data.images.length, internal: data.links.filter((l) => l.kind === 'internal').length, external: data.links.filter((l) => l.kind === 'external').length },
     local: result.local && result.local.isLocal ? { rows: result.local.rows.map((x) => ({ label: x.label, value: x.value, where: x.where })), spots: result.local.spots } : null,
-    speed: data.speed && !data.speed.hidden && !data.moved ? METRICS.map(([k, name]) => ({ name, value: speedText(k, data.speed[k]), status: C.speedStatus(k, data.speed[k]) })).filter((x) => x.status !== 'info') : [],
+    speed: data.speed && !data.speed.hidden && !data.moved ? METRICS.map(([k, name]) => ({ name, value: speedText(k, data.speed[k]), status: C.speedStatus(k, data.speed[k]) })).filter((x, i, all) => all.some((y) => y.status !== 'info')) : [],
     evidence: evidence(), full: full ? details() : null, more: result.more, score: result.score, checks: result.checks, top: result.top, topTitle: result.topTitle, index: result.index } });
   chrome.tabs.create({ url: chrome.runtime.getURL('report.html') + '?id=' + id });
 }

@@ -218,6 +218,18 @@
     // Two letters such as IN, OR or ME are also normal words, so they must be in capital letters.
     return abbr.find((a) => new RegExp('(^|[^\\p{L}])' + a + '([^\\p{L}]|$)', 'u').test(text)) || '';
   }
+  // A business that serves whole countries or works online does not need its own city in the title.
+  let countries;
+  function servesCountries(area) {
+    if (!countries) {
+      countries = new Set(['usa', 'us', 'uk', 'uae', 'worldwide', 'global', 'international', 'online', 'remote', 'earth']);
+      try {
+        const names = new Intl.DisplayNames(['en'], { type: 'region' }), az = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+        az.forEach((a) => az.forEach((b) => { const x = names.of(a + b); if (x && x !== a + b) countries.add(norm(x)); }));
+      } catch { /* The short list above still works. */ }
+    }
+    return area.length > 0 && area.every((x) => countries.has(norm(x).replace(/^the /, '')));
+  }
   const digits = (t) => String(t || '').replace(/\D/g, '');
   const samePhone = (a, b) => { const x = digits(a), y = digits(b), k = Math.min(x.length, y.length, 10); return k >= 7 && x.slice(-k) === y.slice(-k); };
   function localReport(d, place) {
@@ -366,7 +378,7 @@
     const local = localReport(d, place);
     if (local && local.isLocal) {
       const L = d.local;
-      add('local-schema', 'Local', 'Local business schema', 'low', L.business ? 'pass' : 'warn', L.business ? 'Found: ' + (L.type || 'LocalBusiness') + '.' : 'No LocalBusiness schema was found.', 'Add LocalBusiness schema, or a closer type such as GeneralContractor, with the name, address and phone.');
+      add('local-schema', 'Local', 'Local business schema', 'low', L.business ? 'pass' : L.article ? 'info' : 'warn', L.business ? 'Found: ' + (L.type || 'LocalBusiness') + '.' : 'No LocalBusiness schema was found.' + (L.article ? ' It matters more on the homepage and service pages.' : ''), 'Add LocalBusiness schema, or a closer type such as GeneralContractor, with the name, address and phone.');
       add('local-phone', 'Local', 'Clickable phone number', 'low', L.phone.links.length ? 'pass' : 'warn', L.phone.links.length ? 'People can tap the phone number to call.' : local.phones.length ? 'The phone number is on the page, but people cannot tap it.' : 'No phone number was found on the page.', 'Link the phone number with a tel: address, so mobile visitors can call with one tap.');
       if (local.agree !== null) add('local-match', 'Local', 'Same phone everywhere', 'medium', local.agree ? 'pass' : 'warn', local.agree ? 'The phone number on the page and in the schema is the same.' : 'The schema has ' + L.phone.schema + ', but the page shows ' + local.phones[0] + '.', 'Use the same number in both places. If you use a call tracking number on purpose, you can ignore this.');
       if (local.spots.length) {
@@ -375,6 +387,7 @@
         const text = no.length ? 'The location is missing in the ' + list(no) + '.' : 'The location is in the title, H1 and description.';
         // An article does not have to name the location of the business.
         if (L.article && no.length) add('local-place', 'Local', 'Location in title and H1', 'low', 'info', text + ' This page is an article, so that can be fine.');
+        else if (no.length && !local.typed && servesCountries(L.area)) add('local-place', 'Local', 'Location in title and H1', 'low', 'info', text + ' The schema says that the business serves ' + list(L.area.slice(0, 4)) + ', so that can be fine.');
         else add('local-place', 'Local', 'Location in title and H1', 'low', main ? 'warn' : 'pass', text, 'If this page should rank in ' + local.places[0] + ', name the place in the ' + list(no) + '.');
       }
     }
@@ -402,7 +415,7 @@
         add('kw-url', 'Keyword', 'Keyword in URL', 'low', inUrl ? 'pass' : 'info', inUrl ? 'The keyword is in the page address.' : 'The keyword is not in the page address. Do not change a live address only for this.');
       }
       const altHit = d.images.some((i) => countKeyword(i.alt || '', kw));
-      if (d.images.length) add('kw-alt', 'Keyword', 'Keyword in alt text', 'low', 'info', altHit ? 'At least one image alt text has the keyword.' : 'No image alt text has the keyword. Use it only if it describes the image.');
+      if (d.images.length) add('kw-alt', 'Keyword', 'Keyword in alt text', 'low', altHit ? 'pass' : 'info', altHit ? 'At least one image alt text has the keyword.' : 'No image alt text has the keyword. Use it only if it describes the image.');
       const count = countKeyword(d.text, kw), size = norm(kw).split(' ').length, share = wc ? count * size / wc * 100 : 0;
       const heavy = count >= 8 && share > 4;
       add('kw-count', 'Keyword', 'Keyword use', 'medium', !count || heavy ? 'warn' : 'pass', 'Used ' + n(count, 'time') + ' in the main content' + (heavy ? ', which looks like too much.' : '.'), heavy ? 'Replace some of them with other words that mean the same.' : 'Use "' + kw + '" a few times where it fits naturally.');

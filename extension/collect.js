@@ -20,6 +20,8 @@
     copy.querySelectorAll('noscript,script,style,template').forEach((x) => x.remove());
     return clean(copy.textContent);
   };
+  // Some plugins write "&amp;" in schema names.
+  const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#(\d{2,6});/g, (all, n) => +n < 1114112 ? String.fromCodePoint(+n) : all);
   const UNSPACED = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/g;
 
   function wordsOf(text) {
@@ -113,13 +115,18 @@
 
   // First 50 words: start at the first real paragraph after the H1.
   const h1 = document.querySelector('h1');
-  const para = [...(root || document).querySelectorAll('p')].find((p) =>
-    (!h1 || (h1.compareDocumentPosition(p) & 4)) && !p.closest('nav,footer,aside') && wordsOf(clean(p.textContent)).length >= 8);
-  let introSource = text;
+  const paras = [...(root || document).querySelectorAll('p')].filter((p) =>
+    (!h1 || (h1.compareDocumentPosition(p) & 4)) && !p.closest('nav,footer,aside,form') && wordsOf(clean(p.textContent)).length >= 8);
+  // Skip lines such as "Published 1 May, 10 min read" above an article: the opening paragraph is made of sentences.
+  const info = (t) => /\b(min(ute)?s?\.? read|reading time)\b/i.test(t) || (t.length < 120 && /^(published|updated|posted|last updated|written by|by )/i.test(t) && !/[.!?]$/.test(t));
+  const para = paras.find((p) => { const t = clean(p.textContent); return !info(t) && (/[.!?:…।。！？]["'”’)\]]*$/.test(t) || t.length > 150); }) || paras.find((p) => !info(clean(p.textContent))) || paras[0];
+  // Labels and buttons of a form between two paragraphs are not part of the opening text.
+  const flow = clean(linesOf(root, SKIP + ',form')) || text;
+  let introSource = flow;
   if (para) {
     const start = clean(para.textContent);
-    const at = text.indexOf(start.slice(0, 60));
-    introSource = at >= 0 ? text.slice(at) : start;
+    const at = flow.indexOf(start.slice(0, 60));
+    introSource = at >= 0 ? flow.slice(at) : start;
   }
   const spaced = !((introSource.match(UNSPACED) || []).length > introSource.length * 0.2);
   const intro = wordsOf(introSource).slice(0, 50).join(spaced ? ' ' : '');
@@ -228,7 +235,7 @@
     const empty = (v) => v === '' || v === null || v === undefined || (Array.isArray(v) && !v.length);
     let json = JSON.stringify(o, null, 2);
     if (json.length > 30000) json = json.slice(0, 30000) + '\n… (cut, too long to show)';
-    schema.items.push({ types: [].concat(o['@type']).map((t) => String(t).split(/[/#]/).pop()), format, props: Object.keys(o).filter((k) => !k.startsWith('@') && !empty(o[k])), name: typeof o.name === 'string' ? clean(o.name).slice(0, 120) : typeof o.headline === 'string' ? clean(o.headline).slice(0, 120) : '', json });
+    schema.items.push({ types: [].concat(o['@type']).map((t) => String(t).split(/[/#]/).pop()), format, props: Object.keys(o).filter((k) => !k.startsWith('@') && !empty(o[k])), name: typeof o.name === 'string' ? clean(decode(o.name)).slice(0, 120) : typeof o.headline === 'string' ? clean(decode(o.headline)).slice(0, 120) : '', json });
   });
 
   // ---------- Local business details ----------
@@ -239,7 +246,7 @@
   const most = (l) => l.sort((a, b) => Object.keys(b).length - Object.keys(a).length)[0];
   const biz = most(all.filter((o) => typesOf(o).some((t) => BIZ.test(t)))), org = most(all.filter((o) => typesOf(o).includes('Organization')));
   const who = biz || org || {};
-  const str = (v) => { v = byId([].concat(v)[0]); return typeof v === 'string' || typeof v === 'number' ? clean(String(v)) : v && typeof v === 'object' ? clean(String(v.name || v['@value'] || '')) : ''; };
+  const str = (v) => { v = byId([].concat(v)[0]); return typeof v === 'string' || typeof v === 'number' ? clean(decode(String(v))) : v && typeof v === 'object' ? clean(decode(String(v.name || v['@value'] || ''))) : ''; };
   const addr = byId([].concat(who.address || [])[0]);
   const parts = addr && typeof addr === 'object' ? { street: str(addr.streetAddress), city: str(addr.addressLocality), region: str(addr.addressRegion), zip: str(addr.postalCode) } : { street: '', city: '', region: '', zip: '' };
   const contact = byId([].concat(who.contactPoint || [])[0]) || {};
@@ -263,7 +270,9 @@
   const same = [].concat(who.sameAs || []).filter((u) => typeof u === 'string');
   const profiles = NETS.map(([name]) => ({ name, page: hrefs.find((u) => profile(u) === name) || '', schema: same.find((u) => profile(u) === name) || '' })).filter((x) => x.page || x.schema);
   const area = [].concat(who.areaServed || []).map(str).filter(Boolean).slice(0, 40);
-  const hoursPage = pageLines.match(/[^\n]*(?:\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\bdaily\b|\bevery ?day\b|\bopen\b)[^\n]*\n?[^\n]{0,40}?\d{1,2}(?::\d{2})? ?(?:a\.?m\.?|p\.?m\.?)?\s?(?:-|–|—|to)\s?\d{1,2}(?::\d{2})? ?(?:a\.?m|p\.?m)?[^\n]*/i) || pageLines.match(/[^\n]*\b(?:24\/7|24 hours)\b[^\n]*/i);
+  // Opening hours are a short line. "I reply within 24 hours" is not one.
+  const hoursLines = pageLines.split('\n').filter((l) => l.length <= 110 && !/\b(reply|respond|response|within|contact you|get back|days? a week ago)\b/i.test(l)).join('\n');
+  const hoursPage = hoursLines.match(/[^\n]*(?:\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\bdaily\b|\bevery ?day\b|\bopen\b)[^\n]*\n?[^\n]{0,40}?\d{1,2}(?::\d{2})? ?(?:a\.?m\.?|p\.?m\.?)?\s?(?:-|–|—|to)\s?\d{1,2}(?::\d{2})? ?(?:a\.?m|p\.?m)?[^\n]*/i) || hoursLines.match(/[^\n]*\b(?:24\/7|24 hours)\b[^\n]*/i);
   const name = str(who.name);
   const local = {
     business: !!biz, organization: !!org, type: biz ? typesOf(biz).filter((t) => t !== 'Organization')[0] || '' : '',

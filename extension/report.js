@@ -16,7 +16,7 @@ function addDetails(page, r, host, fact) {
 
   const S = F.social, title = S['og:title'] || r.title, desc = S['og:description'] || r.description, pic = S['og:image'];
   head('Social sharing (Open Graph and X)');
-  const note = h('p', 'found small', pic ? '' : 'No sharing image is set (og:image). Add one of 1200 × 630 px.'), box = h('div', 'pic', 'No image');
+  const note = h('p', 'found small', pic ? 'The sharing image was too slow, so it is not shown here. Open the report again to see it.' : 'No sharing image is set (og:image). Add one of 1200 × 630 px.'), box = h('div', 'pic', 'No image');
   if (/^https?:/i.test(pic || '')) {
     const img = Object.assign(new Image(), { alt: '', referrerPolicy: 'no-referrer' });
     img.onload = () => { const x = FixListChecks.shareImage(img.naturalWidth, img.naturalHeight); note.textContent = x.text; };
@@ -132,8 +132,13 @@ function addDetails(page, r, host, fact) {
   if (r.full) addDetails(page, r, host, fact);
   page.append(h('p', 'fine', 'The score is a guide, not a Google score, and it does not predict rankings.' + (b.credit !== false ? ' Made with FixList.' : '')));
   // Do not wait forever for a slow picture.
-  await Promise.race([Promise.all([...page.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))), new Promise((ok) => setTimeout(ok, 8000))]);
+  const button = document.getElementById('print');
+  button.disabled = true;
+  button.textContent = 'Preparing…';
+  await Promise.race([Promise.all([...page.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))), new Promise((ok) => setTimeout(ok, 15000))]);
   fitPages(page);
+  button.disabled = false;
+  button.textContent = 'Save as PDF';
 })();
 // Counts the A4 pages, and prints a little smaller when only a few lines would be left on the last one.
 function fitPages(page) {
@@ -148,12 +153,12 @@ function fitPages(page) {
       const near = e.matches('.fine') || (e.localName === 'tr' && !head && e.matches(':nth-child(2),:nth-last-child(-n+2)'));
       const last = groups[groups.length - 1];
       if (last && (glue || near)) last.bottom = r.bottom;
-      else groups.push({ force: e.matches('.part'), top: r.top, bottom: r.bottom, head: e.localName === 'tr' && !head ? e.closest('table').querySelector('thead') : null });
+      else groups.push({ top: r.top, bottom: r.bottom, head: e.localName === 'tr' && !head ? e.closest('table').querySelector('thead') : null });
       glue = head || /^h[23]$/.test(e.localName);
     });
     let pages = 1, start = groups[0].top, used = 0;
     groups.forEach((g) => {
-      if (g.force || g.bottom - start > PAGE) { pages++; start = g.top - (g.head ? g.head.getBoundingClientRect().height : 0); }
+      if (g.bottom - start > PAGE) { pages++; start = g.top - (g.head ? g.head.getBoundingClientRect().height : 0); }
       used = (g.bottom - start) / PAGE;
     });
     return { pages, used };
