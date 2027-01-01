@@ -295,8 +295,11 @@
   const files = [...document.querySelectorAll('script[src],link[rel~="stylesheet" i][href],link[rel~="preload" i][href],link[rel~="modulepreload" i][href]')].map((e) => e.src || e.href).join('\n');
   const maker = metas(document, 'generator').join(' | ');
   const has = (q) => { try { return !!document.querySelector(q); } catch { return false; } };
-  const tech = ([
-    ['WordPress', /wordpress|elementor|woocommerce/i, /\/wp-(content|includes)\//, 'link[rel="https://api.w.org/"]'],
+  // Any other system that names itself in the generator tag, such as "getCommerce 3.0.0", without the version.
+  const named = () => metas(document, 'generator').map((g) => clean(g.split(/[;|(,]|https?:/)[0].replace(/\s+v?\d[\w.-]*.*$/i, '').replace(/^(powered|made|created|built) (by|with|in) /i, ''))).find((g) => g.length > 1 && g.length <= 40) || '';
+  const known = (list) => (list.find(([, gen, file, el]) => (gen && gen.test(maker)) || (file && file.test(files)) || (el && has(el))) || [''])[0];
+  const tech = known([
+    ['WordPress', /wordpress|elementor|woocommerce|slider revolution|site kit|wpml|wpbakery|visual composer|divi/i, /\/wp-(content|includes)\//, 'link[rel="https://api.w.org/"]'],
     ['Shopify', /shopify/i, /cdn\.shopify\.com\/s\/files|\/cdn\/shop\/|cdn\/shopifycloud/, 'meta[name="shopify-checkout-api-token"],#shopify-features'],
     ['Wix', /wix\.com/i, /static\.parastorage\.com/],
     ['Squarespace', /squarespace/i, /(assets|static1?|definitions)\.(sqspcdn|squarespace)\.com/],
@@ -320,6 +323,8 @@
     ['TYPO3', /typo3/i, /\/typo3(temp|conf)\//],
     ['Adobe Experience Manager', null, /\/etc\.clientlibs\//],
     ['Salesforce Commerce Cloud', null, /\/on\/demandware\.static\//],
+    ['Quintype', /quintype/i, /\/qlitics\.js/]
+  ]) || named() || known([
     ['Next.js', /next\.js/i, /\/_next\/static\//, '#__next,script#__NEXT_DATA__'],
     ['Nuxt', /nuxt/i, /\/_nuxt\//, '#__nuxt'],
     ['Gatsby', /gatsby/i, null, '#___gatsby'],
@@ -331,7 +336,7 @@
     ['ASP.NET', null, null, 'input#__VIEWSTATE'],
     ['Vue.js', null, null, '[data-v-app]'],
     ['React', null, null, '[data-reactroot]']
-  ].find(([, gen, file, el]) => (gen && gen.test(maker)) || (file && file.test(files)) || (el && has(el))) || [''])[0];
+  ]);
 
   const social = {};
   ['og:title', 'og:description', 'og:image', 'og:type', 'og:url', 'og:site_name', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image'].forEach((k) => { social[k] = metas(document, k)[0] || ''; });
