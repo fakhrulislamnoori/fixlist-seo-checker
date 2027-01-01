@@ -436,7 +436,7 @@
       if (d.images.length) add('kw-alt', 'Keyword', 'Keyword in alt text', 'low', altHit ? 'pass' : 'info', altHit ? 'At least one image alt text has the keyword.' : 'No image alt text has the keyword. Use it only if it describes the image.');
       const exact = countKeyword(d.text, kw), count = exact + placeForms(kw).reduce((sum, f) => sum + countKeyword(d.text, f.phrase), 0), size = norm(kw).split(' ').length, share = wc ? count * size / wc * 100 : 0;
       const heavy = count >= 8 && share > 4;
-      add('kw-count', 'Keyword', 'Keyword use', 'medium', !count || heavy ? 'warn' : 'pass', 'Used ' + n(count, 'time') + ' in the main content' + (heavy ? ', which looks like too much.' : '.') + (count > exact ? ' ' + (count - exact) + ' of them with the other form of the place name.' : ''), heavy ? 'Replace some of them with other words that mean the same.' : 'Use "' + kw + '" a few times where it fits naturally.');
+      add('kw-count', 'Keyword', 'Keyword use', 'medium', !count || heavy ? 'warn' : 'pass', 'Used ' + n(count, 'time') + ' in the main content' + (heavy ? ', which looks like too much.' : '.') + (count > exact ? exact ? ' ' + (count - exact) + ' of them with the other form of the place name.' : ' Always with the other form of the place name.' : ''), heavy ? 'Replace some of them with other words that mean the same.' : 'Use "' + kw + '" a few times where it fits naturally.');
     }
 
     const scored = out.filter((c) => c.status in VALUE);
