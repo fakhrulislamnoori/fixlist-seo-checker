@@ -202,5 +202,4 @@ body.popup .places{grid-template-columns:repeat(4,1fr)}
 @media (max-width:385px){.tabs{padding:4px 2px 6px;gap:1px}.tabs button{font-size:11px}.hero{gap:13px}.ring{width:86px;height:86px}.ring span{font-size:29px}}
 @media (prefers-reduced-motion:reduce){#toast,.ring #ring{transition:none}}
 
-.split{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 16px}.tech{text-align:right;min-width:110px}.tech small{display:block;color:var(--mute);font-size:12px;font-weight:400}.tech b{font-size:15px}
-@media (max-width:520px){.tech{text-align:left}}
+.split{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 16px}.tech{min-width:110px}.tech small{display:block;color:var(--mute);font-size:12px;font-weight:400}.tech b{font-size:15px}
