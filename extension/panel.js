@@ -206,7 +206,7 @@ function imagesCsv() {
 }
 function phrases() {
   const table = (size, name) => {
-    const list = C.topPhrases(data.text, size);
+    const list = C.topPhrases(data.ownText || data.text, size);
     return h('div', {}, h('h3', {}, name), list.length ? h('ul', { class: 'phrases' }, list.map((p) => h('li', {}, h('span', {}, p.phrase), h('b', {}, String(p.count))))) : h('p', { class: 'fine' }, 'No phrase was found more than once.'));
   };
   return h('div', { class: 'two' }, table(2, 'Two words'), table(3, 'Three words'));
@@ -413,10 +413,10 @@ function evidence() {
   const issue = (...names) => L.filter((l) => names.includes(C.linkIssue(l)));
   let prev = 0;
   const skips = [];
-  data.headings.forEach((x) => { if (prev && x.level > prev + 1) skips.push({ text: x.text || '(empty heading)', note: 'H' + prev + ' to H' + x.level }); prev = x.level; });
+  data.headings.forEach((x) => { if (prev && x.level > prev + 1) skips.push({ text: x.text ? x.text.slice(0, 160) + (x.text.length > 160 ? '…' : '') : '(empty heading)', note: 'H' + prev + ' to H' + x.level }); prev = x.level; });
   const h1 = data.headings.filter((x) => x.level === 1);
   return [
-    group('H1 headings', h1.length > 1 ? h1.map((x) => ({ text: x.text || '(empty)', note: x.added ? 'Not in the original HTML' : '' })) : []),
+    group('H1 headings', h1.length > 1 && result.checks.some((c) => c.id === 'h1' && c.status !== 'pass') ? h1.map((x) => ({ text: x.text || '(empty)', note: [x.added && 'Not in the original HTML', x.hidden && 'Hidden on this screen'].filter(Boolean).join(', ') })) : []),
     group('Skipped heading levels', skips),
     group('Images without alt text', img.filter((i) => i.alt === null && !i.decorative).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
     group('Broken images', img.filter((i) => i.broken).map((i) => ({ text: name(i), note: '', url: url(i.src) }))),
@@ -460,8 +460,8 @@ function details() {
   };
   const inText = web('internal').filter((l) => l.content);
   return {
-    headings: data.headings.slice(0, 400).map((x) => ({ level: x.level, text: x.text || '(empty)' })),
-    phrases: [C.topPhrases(data.text, 2), C.topPhrases(data.text, 3)],
+    headings: data.headings.slice(0, 400).map((x) => ({ level: x.level, text: x.text ? cutText(x.text, 160) : '(empty)' })),
+    phrases: [C.topPhrases(data.ownText || data.text, 2), C.topPhrases(data.ownText || data.text, 3)],
     widgetImages: data.images.filter((i) => i.widget).length,
     images: once(data.images.filter((i) => !i.widget).map((i) => ({ name: imageName(i.src), url: isWeb(i.src) ? i.src : '', alt: i.alt ? cutText(i.alt, 125) + (i.alt.length > 125 ? ' (' + i.alt.length + ' characters)' : '') : i.alt === null && !i.decorative ? 'No alt text' : 'Empty (decoration)', noAlt: i.alt === null && !i.decorative, size: i.w ? i.w + ' × ' + i.h : i.waiting ? 'Not loaded' : 'Unknown' })), (x) => x.url + '|' + x.alt, 300),
     links: { inside: byAddress(inText, 200, true), outside: byAddress(web('external'), 200), menu: web('internal').length - inText.length, nofollow: L.filter((l) => l.nofollow && ['internal', 'external'].includes(l.kind)).length },

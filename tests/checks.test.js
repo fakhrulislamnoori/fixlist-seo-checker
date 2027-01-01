@@ -242,3 +242,16 @@ test('the width decides for a Bangla description', () => {
   assert.equal(status(d(940), 'desc'), 'pass'); assert.equal(status(d(1100), 'desc'), 'warn'); assert.equal(status(d(300), 'desc'), 'warn');
   assert.equal(C.descriptionFit('A normal English description', 940), '');
 });
+
+test('a hidden copy of the H1 for phones is fine', () => {
+  const h = (text, hidden) => ({ level: 1, text, hidden });
+  const d = (headings) => ({ ...base(), headings });
+  assert.equal(status(d([h('Dark Roast Coffee', true), h('Dark Roast Coffee', false)]), 'h1'), 'pass');
+  assert.equal(status(d([h('Dark Roast Coffee', false), h('Dark Roast Coffee', false)]), 'h1'), 'warn');
+  assert.equal(status(d([h('Dark Roast Coffee', true), h('Another topic', false)]), 'h1'), 'warn');
+  assert.equal(status(d([]), 'kw-h1', 'dark roast coffee'), 'info');
+});
+test('reviews from another service do not count as missing text', () => {
+  assert.equal(status({ ...base(), wordCount: 2400, ownWords: 500, raw: { ...base().raw, words: 416, robots: [] } }, 'js'), 'pass');
+  assert.equal(status({ ...base(), wordCount: 2400, ownWords: 2300, raw: { ...base().raw, words: 416, robots: [] } }, 'js'), 'warn');
+});

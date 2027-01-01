@@ -5,10 +5,10 @@
   // The WordPress admin bar is only visible to logged-in users, so it is never part of the check.
   const real = (e) => !e.closest('#wpadminbar,' + COPY);
   // Review widgets add links that the website owner cannot edit.
-  const WIDGET = '.ti-widget,.trustpilot-widget,.jdgm-widget,.yotpo,.rplg,.sk-ww-google-reviews,[class*=elfsight-app],#sb_instagram,.sbi,#cff';
+  const WIDGET = '.ti-widget,.trustpilot-widget,.jdgm-widget,.yotpo,.rplg,.sk-ww-google-reviews,[class*=elfsight-app],#sb_instagram,.sbi,#cff,[data-bv-show],#BVRRContainer,.bv-cleanslate,.spr-container,#stamped-main-widget,#looxReviews,[data-oke-widget]';
   const SKIP = COPY + ',#wpadminbar,script,style,noscript,template,svg,iframe,object,nav,footer,aside,select,textarea,[role=navigation],[role=contentinfo],[aria-hidden=true],#onetrust-consent-sdk,#CybotCookiebotDialog,#cookie-law-info-bar,.cookie-banner,.cookie-notice,[role=tooltip],' +
     // Trustindex adds dates, tooltips and buttons to its reviews only after they scroll into view.
-    '.ti-with-tooltip,.ti-verified-tooltip,.ti-read-more';
+    '.ti-with-tooltip,.ti-verified-tooltip,.ti-read-more,[id^=describedby_item]';
   // For the whole-page count, only code, slider copies and the admin bar are left out.
   const CODE = COPY + ',#wpadminbar,script,style,noscript,template,svg,iframe,object';
   const BLOCK = 'p,div,li,h1,h2,h3,h4,h5,h6,td,th,dt,dd,section,article,main,header,blockquote,figcaption,button,label,pre,address,summary,body';
@@ -122,7 +122,9 @@
   const info = (t) => /\b(min(ute)?s?\.? read|reading time)\b/i.test(t) || (t.length < 120 && /^(published|updated|posted|last updated|written by|by )/i.test(t) && !/[.!?]$/.test(t));
   const para = paras.find((p) => { const t = clean(p.textContent); return !info(t) && (/[.!?:…।。！？]["'”’)\]]*$/.test(t) || t.length > 150); }) || paras.find((p) => !info(clean(p.textContent))) || paras[0];
   // Labels and buttons of a form between two paragraphs are not part of the opening text.
-  const flow = clean(linesOf(root, SKIP + ',form')) || text;
+  const flow = clean(linesOf(root, SKIP + ',form,' + WIDGET)) || text;
+  // The page's own text, without the reviews and feeds that other services add.
+  const ownLines = linesOf(root, SKIP + ',' + WIDGET);
   let introSource = flow;
   if (para) {
     const start = clean(para.textContent);
@@ -277,7 +279,7 @@
   const name = str(who.name);
   const local = {
     business: !!biz, organization: !!org, type: biz ? typesOf(biz).filter((t) => t !== 'Organization')[0] || '' : '',
-    name: { schema: name, page: onPage(name) },
+    name: { schema: name, page: onPage(name), site: onPage(metas(document, 'og:site_name')[0]) ? clean(metas(document, 'og:site_name')[0]) : '' },
     phone: { schema: str(who.telephone) || str(contact.telephone), links: tels.slice(0, 20), page: typed.slice(0, 20) },
     email: { schema: str(who.email).replace(/^mailto:/i, '') || str(contact.email), page: unique([...hrefs.filter((x) => /^mailto:/i.test(x)).map((x) => { try { return decodeURIComponent(x.slice(7).split('?')[0]); } catch { return ''; } }), ...(pageText.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi) || [])].map((x) => x.toLowerCase())).slice(0, 10) },
     address: { schema: typeof addr === 'string' ? clean(addr) : [parts.street, parts.city, [parts.region, parts.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '), ...parts, found: clean((street && street[0]) || tag || '').slice(0, 200), match: parts.street ? onPage(parts.street) : typeof addr === 'string' && onPage(addr) },
@@ -332,7 +334,7 @@
     sitemaps: sitemaps.slice(0, 20), raw,
     lang: clean(document.documentElement.lang), viewport: metas(document, 'viewport')[0] || '',
     hreflang: [...document.querySelectorAll('link[rel~="alternate" i][hreflang]')].map((l) => ({ lang: clean(l.getAttribute('hreflang')), href: abs(l.getAttribute('href') || '') })),
-    headings, links, images, schema, social, local, speed, wordCount: words.length, pageWords: wordsOf(pageText).length,
+    headings, links, images, schema, social, local, speed, wordCount: words.length, ownWords: wordsOf(clean(ownLines)).length, ownText: ownLines.replace(/ *\n[\n ]*/g, '\n').trim().slice(0, 400000), pageWords: wordsOf(pageText).length,
     text: lines.replace(/ *\n[\n ]*/g, '\n').trim().slice(0, 400000), intro
   };
 })();

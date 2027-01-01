@@ -278,7 +278,7 @@
     const where = (onPage, inSchema) => onPage && inSchema ? 'both' : onPage ? 'page' : inSchema ? 'schema' : '';
     const agree = L.phone.schema && phones.length ? phones.some((p) => samePhone(p, L.phone.schema)) : null;
     const rows = [
-      { id: 'name', label: 'Name', value: L.name.schema, where: where(page.name, L.name.schema) },
+      { id: 'name', label: 'Name', value: L.name.schema || L.name.site || '', where: where(page.name || (!L.name.schema && L.name.site), L.name.schema) },
       { id: 'phone', label: 'Phone', value: L.phone.schema || page.phone, where: where(page.phone && !(L.phone.schema && agree === false), L.phone.schema), clickable: L.phone.links.length > 0 },
       { id: 'address', label: 'Address', value: L.address.schema || L.address.found, where: where(page.address, L.address.schema) },
       { id: 'email', label: 'Email', value: L.email.schema || page.email, where: where(page.email, L.email.schema) },
@@ -318,6 +318,8 @@
     const h1s = d.headings.filter((h) => h.level === 1), h1Text = h1s.filter((h) => h.text);
     if (!h1s.length) add('h1', 'Content', 'Main heading (H1)', 'high', 'fail', 'The page has no H1.', 'Add one H1 at the top that says what the page is about.');
     else if (!h1Text.length) add('h1', 'Content', 'Main heading (H1)', 'high', 'fail', 'The H1 is empty.', 'Put text in the H1, or alt text if it is an image.');
+    // Many themes have one H1 for phones and one for computers, with the same text. Only one shows at a time.
+    else if (h1s.length > 1 && h1s.filter((h) => !h.hidden).length === 1 && new Set(h1s.map((h) => norm(h.text))).size === 1) add('h1', 'Content', 'Main heading (H1)', 'high', 'pass', 'One H1 shows: "' + h1Text[0].text.slice(0, 90) + '". A hidden copy has the same text, which is usually for phones.');
     else if (h1s.length > 1 && h1s.some((h) => h.added)) {
       const extra = h1s.filter((h) => h.added);
       add('h1', 'Content', 'Main heading (H1)', 'high', 'warn', 'The page has ' + h1s.length + ' H1 headings, but ' + extra.length + (extra.length === 1 ? ' is' : ' are') + ' not in the original HTML' + (extra.length === 1 ? ': ' : ', such as ') + '"' + extra[0].text.slice(0, 60) + '".', extra.length === 1 ? 'Another browser extension or JavaScript may have added it. Turn off other extensions, reload the page and scan again. If it is still there, change it to H2.' : 'JavaScript or another browser extension added them. Turn off other extensions, reload the page and scan again. If they are still there, change them to H2 or H3.');
@@ -355,7 +357,7 @@
 
     const needAlt = d.images.filter((i) => !i.decorative), noAlt = needAlt.filter((i) => i.alt === null);
     if (!d.images.length) add('alt', 'Images', 'Image alt text', 'medium', 'info', 'No images were found.');
-    else add('alt', 'Images', 'Image alt text', 'medium', !noAlt.length ? 'pass' : noAlt.length > needAlt.length / 2 ? 'fail' : 'warn', noAlt.length ? noAlt.length + ' of ' + n(d.images.length, 'image') + ' have no alt text.' : (d.images.length === 1 ? 'The image has' : 'All ' + d.images.length + ' images have') + ' an alt attribute.', 'Describe each image in a few words. Use alt="" only for decoration. The Images tab lists them.');
+    else { const emptyAlt = d.images.filter((i) => i.alt === '' && !i.decorative && !i.widget).length; add('alt', 'Images', 'Image alt text', 'medium', !noAlt.length ? 'pass' : noAlt.length > needAlt.length / 2 ? 'fail' : 'warn', noAlt.length ? noAlt.length + ' of ' + n(d.images.length, 'image') + ' have no alt text.' : (d.images.length === 1 ? 'The image has' : 'All ' + d.images.length + ' images have') + ' an alt attribute' + (emptyAlt ? ', but ' + emptyAlt + (emptyAlt === 1 ? ' is' : ' are') + ' empty. Empty is only right for decoration.' : '.'), 'Describe each image in a few words. Use alt="" only for decoration. The Images tab lists them.'); }
 
     const secure = /^https:/i.test(d.url);
     add('https', 'Technical', 'HTTPS', 'medium', secure ? 'pass' : 'fail', secure ? 'The page uses a secure connection.' : 'The page is not secure (HTTP).', 'Turn on an SSL certificate with your host and redirect HTTP to HTTPS.');
@@ -364,8 +366,9 @@
 
     if (!d.raw) add('js', 'Technical', 'Content without JavaScript', 'medium', 'info', 'FixList could not read the original HTML of this page.');
     else {
-      const late = wc >= 100 && d.raw.words < wc * 0.5;
-      add('js', 'Technical', 'Content without JavaScript', 'medium', late ? 'warn' : 'pass', late ? 'Only about ' + d.raw.words + ' of ' + wc + ' words are in the original HTML.' : 'The main text is in the original HTML.', 'Ask your developer for server-side rendering, so search engines see the text without running JavaScript.');
+      // Reviews and feeds from other services always need JavaScript, so they do not count here.
+      const own = d.ownWords === undefined ? wc : d.ownWords, late = own >= 100 && d.raw.words < own * 0.5;
+      add('js', 'Technical', 'Content without JavaScript', 'medium', late ? 'warn' : 'pass', late ? 'Only about ' + d.raw.words + ' of ' + own + ' words are in the original HTML.' : 'The main text is in the original HTML.', 'Ask your developer for server-side rendering, so search engines see the text without running JavaScript.');
     }
     const broken = d.images.filter((i) => i.broken).length;
     if (d.images.length) add('broken', 'Images', 'Broken images', 'medium', broken ? 'fail' : 'pass', broken ? n(broken, 'image') + ' did not load.' : 'No broken images were found.', 'Replace the file or correct the image address. An ad blocker can also cause this. The Images tab lists them.');
@@ -442,9 +445,11 @@
       };
       place('title', 'title', 'high', d.title, 'Put "' + kw + '" in the title, near the start, in a natural way.');
       // Look at each H1 alone, so words from different headings do not count together.
+      if (!h1Text.length) add('kw-h1', 'Keyword', 'Keyword in H1', 'high', 'info', 'Add an H1 first, then use the keyword in it.');
       const rank = ['exact', 'place', 'plural', 'partial', 'none'];
-      place('h1', 'H1', 'high', h1Text.map((h) => h.text).sort((a, b) => rank.indexOf(matchKeyword(a, kw)) - rank.indexOf(matchKeyword(b, kw)))[0] || '', 'Use "' + kw + '" in the H1 in a natural way.');
-      place('desc', 'description', 'medium', d.description, 'Mention "' + kw + '" once in the meta description.');
+      if (h1Text.length) place('h1', 'H1', 'high', h1Text.map((h) => h.text).sort((a, b) => rank.indexOf(matchKeyword(a, kw)) - rank.indexOf(matchKeyword(b, kw)))[0] || '', 'Use "' + kw + '" in the H1 in a natural way.');
+      if (!d.description) add('kw-desc', 'Keyword', 'Keyword in description', 'medium', 'info', 'Add a meta description first, then use the keyword in it.');
+      else place('desc', 'description', 'medium', d.description, 'Mention "' + kw + '" once in the meta description.');
       place('intro', 'first 50 words', 'medium', d.intro, 'Mention "' + kw + '" in the opening paragraph.');
       const h2 = d.headings.filter((h) => h.level === 2).map((h) => matchKeyword(h.text, kw));
       const h2Place = d.headings.filter((h) => h.level === 2).map((h) => placeForm(h.text, kw)).find(Boolean);
