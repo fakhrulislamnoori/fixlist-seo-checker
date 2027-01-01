@@ -118,7 +118,8 @@ function addDetails(page, r, host, fact) {
       r.local.rows.map((x) => fact(x.label, x.value ? h('span', '', x.value, h('span', 'found', ' (' + on[x.where] + ')')) : 'Not found')),
       r.local.spots.length ? fact('Location', r.local.spots.map((x) => x.name + ': ' + (x.found || 'missing')).join('    ')) : '')));
   }
-  if (r.speed && r.speed.length) page.append(h('h2', '', 'Page speed'), h('table', 'facts speed', h('tbody', '', r.speed.map((x) => h('tr', '', h('td', '', x.name), h('td', x.status, x.value))))), h('p', 'found small', 'Measured on one computer during one visit. Good is up to 2.5 s for LCP, 0.1 for CLS, 1.8 s for FCP and 0.8 s for TTFB.'));
+  if (r.noSpeed) page.append(h('h2', '', 'Page speed'), h('p', 'found small', r.noSpeed));
+  else if (r.speed && r.speed.length) page.append(h('h2', '', 'Page speed'), h('table', 'facts speed', h('tbody', '', r.speed.map((x) => h('tr', '', h('td', '', x.name), h('td', x.status, x.value))))), h('p', 'found small', 'Measured on one computer during one visit. Good is up to 2.5 s for LCP, 0.1 for CLS, 1.8 s for FCP and 0.8 s for TTFB.'));
   ['Snippet', 'Content', 'Images', 'Keyword', 'Links', 'Local', 'Technical'].forEach((area) => {
     const list = r.checks.filter((c) => c.area === area);
     if (list.length) page.append(h('h2', '', { Snippet: 'Title and description', Local: 'Local SEO', Technical: 'Technical SEO' }[area] || area), table('', ['Result', 'Check', 'What we found'], list.map((c) => h('tr', '', h('td', c.status, WORD[c.status]), h('td', '', c.name), h('td', '', c.found)))));

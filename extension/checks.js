@@ -19,12 +19,13 @@
     return hay.split(' ' + k.replace(/ /g, '  ') + ' ').length - 1;
   }
   const STOP = new Set(('a an the and or but nor so if of to in on at by for from with without into onto over under about as is are was were be been being am do does did has have had can could will would shall should may might must not no yes this that these those there here it its he she they them their his her we us our ours you your yours i my me who whom which what when where why how than then too very also just more most all any each every both some such only own same other out up down off again ' +
-    'im ive youre youll dont cant wont thats lets get').split(' '));
+    'im ive youre youll dont cant wont thats lets get ' +
+    'ও এবং বা আর যে এই সেই এ এর এক একটি কি না তা থেকে জন্য হতে হয় হয়ে হবে হয়েছে করে করা করতে করুন সাথে সঙ্গে দিয়ে নিয়ে মধ্যে তার তাদের আপনার আপনি আমাদের কিন্তু যদি').split(' '));
   // The most used phrases of a set number of words. A phrase cannot start or end with a filler word.
   function topPhrases(text, size, max = 10) {
     if (CJK.test(text)) return [];
     const map = new Map();
-    text.split(/[\n.!?;:,()[\]{}|/•·"“”–—]+|\s-\s/).forEach((part) => {
+    text.split(/[\n.!?।;:,()[\]{}|/•·"“”–—]+|\s-\s/).forEach((part) => {
       const w = part.toLowerCase().replace(/[‘’']/g, '').split(/\s+/).map((x) => x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')).filter(Boolean);
       for (let i = 0; i + size <= w.length; i++) {
         const p = w.slice(i, i + size);
@@ -58,9 +59,23 @@
   }
   const placeForm = (text, keyword) => placeForms(keyword).find((f) => countKeyword(text, f.phrase));
   const placeText = (f) => 'Found with "' + f.to + '" instead of "' + f.from + '".';
+  // Singular and plural are close, but not the exact keyword: inspection and inspections, company and companies.
+  const single = (w) => w.length < 4 || /(ss|us|is)$/.test(w) ? w : w.replace(/ies$/, 'y').replace(/(s|x|z|ch|sh)es$/, '$1').replace(/s$/, '');
+  function pluralForms(text, keyword) {
+    const words = norm(text).split(' '), out = [];
+    [keyword, ...placeForms(keyword).map((f) => f.phrase)].forEach((phrase) => {
+      const need = norm(phrase).split(' ').filter(Boolean).map(single);
+      if (!need.length || CJK.test(phrase)) return;
+      for (let i = 0; i + need.length <= words.length; i++) if (need.every((w, j) => single(words[i + j]) === w)) out.push(words.slice(i, i + need.length).join(' '));
+    });
+    return out;
+  }
+  const pluralForm = (text, keyword) => pluralForms(text, keyword)[0];
+  const pluralText = (form) => 'Found as "' + form + '". That is close, but not the exact keyword.';
   function matchKeyword(text, keyword) {
     if (countKeyword(text, keyword)) return 'exact';
     if (placeForm(text, keyword)) return 'place';
+    if (pluralForm(text, keyword)) return 'plural';
     // Not the exact phrase: look for the important words, and accept short forms such as NYC for New York City.
     const have = new Set(norm(text).split(' ')), all = norm(keyword).split(' ').filter(Boolean);
     [...have].forEach((w) => { if (SHORT[w]) SHORT[w].split(' ').forEach((x) => have.add(x)); });
@@ -149,6 +164,12 @@
     if (type === 'Weak text') return { type, why: 'These words do not say what the link opens.', fix: 'Use words that describe the page. For example, "See our customer reviews" is better than "Read more".' };
     return null;
   }
+  // In scripts such as Bangla, Hindi, Thai or Japanese a number of characters says little, so the width decides.
+  function descriptionFit(text, width) {
+    const other = ((text || '').match(/[\u0900-\u0dff\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g) || []).length;
+    if (!width || other < (text || '').length * 0.3) return '';
+    return width > 960 ? 'long' : width < 640 ? 'short' : 'good';
+  }
   // Twice the shown width keeps an image sharp on phones and good screens.
   const goodWidth = (i) => Math.ceil(i.shown * 2 / 10) * 10;
   // What to say about the real size of a sharing image.
@@ -159,7 +180,7 @@
   // Turns a schema value into one readable line for the report.
   function schemaValue(v, depth = 0) {
     if (v === null || v === undefined) return '';
-    if (typeof v !== 'object') return String(v).replace(/<[^>]+>/g, ' ').replace(/&(amp;)+/g, '&').replace(/&#(\d+);/g, (all, n) => +n > 31 && +n < 1114112 ? String.fromCodePoint(+n) : all).replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+    if (typeof v !== 'object') return String(v).replace(/<[^>]+>/g, ' ').replace(/&(amp;)+/g, '&').replace(/&nbsp;/g, ' ').replace(/&#(\d+);/g, (all, n) => +n > 31 && +n < 1114112 ? String.fromCodePoint(+n) : all).replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
     if (Array.isArray(v)) { const all = v.map((x) => schemaValue(x, depth)).filter(Boolean); return all.slice(0, 12).join(depth ? ', ' : '; ') + (all.length > 12 ? ' and ' + (all.length - 12) + ' more' : ''); }
     const keys = Object.keys(v).filter((k) => !k.startsWith('@')), type = [].concat(v['@type'] || []).map((t) => String(t).split(/[/#]/).pop()).join(', ');
     if ('@value' in v) return schemaValue(v['@value'], depth);
@@ -299,13 +320,15 @@
     else if (!h1Text.length) add('h1', 'Content', 'Main heading (H1)', 'high', 'fail', 'The H1 is empty.', 'Put text in the H1, or alt text if it is an image.');
     else if (h1s.length > 1 && h1s.some((h) => h.added)) {
       const extra = h1s.filter((h) => h.added);
-      add('h1', 'Content', 'Main heading (H1)', 'high', 'warn', 'The page has ' + h1s.length + ' H1 headings, but ' + extra.length + (extra.length === 1 ? ' is' : ' are') + ' not in the original HTML: "' + extra[0].text.slice(0, 60) + '".', 'Another browser extension or JavaScript may have added it. Turn off other extensions, reload the page and scan again. If it is still there, change it to H2.');
+      add('h1', 'Content', 'Main heading (H1)', 'high', 'warn', 'The page has ' + h1s.length + ' H1 headings, but ' + extra.length + (extra.length === 1 ? ' is' : ' are') + ' not in the original HTML' + (extra.length === 1 ? ': ' : ', such as ') + '"' + extra[0].text.slice(0, 60) + '".', extra.length === 1 ? 'Another browser extension or JavaScript may have added it. Turn off other extensions, reload the page and scan again. If it is still there, change it to H2.' : 'JavaScript or another browser extension added them. Turn off other extensions, reload the page and scan again. If they are still there, change them to H2 or H3.');
     } else if (h1s.length > 1) add('h1', 'Content', 'Main heading (H1)', 'high', 'warn', 'The page has ' + h1s.length + ' H1 headings.', 'Keep the most important one as H1 and change the others to H2 or H3.');
     else add('h1', 'Content', 'Main heading (H1)', 'high', 'pass', 'One H1: "' + h1Text[0].text.slice(0, 90) + '"');
 
-    const dl = [...d.description].length, [dMin, dMax] = LIMITS.description;
+    const dl = [...d.description].length, [dMin, dMax] = LIMITS.description, fit = descriptionFit(d.description, d.descriptionWidth);
     if (!dl) add('desc', 'Snippet', 'Meta description', 'high', 'fail', 'The page has no meta description.', 'Write ' + dMin + '–' + dMax + ' characters: what the page offers, one benefit, and a call to action.');
     else if (d.descriptionCount > 1) add('desc', 'Snippet', 'Meta description', 'high', 'warn', 'The page has ' + d.descriptionCount + ' meta descriptions.', 'Keep one. Two SEO plugins, or a plugin plus the theme, often cause this.');
+    else if (fit && fit !== 'good') add('desc', 'Snippet', 'Meta description', 'high', 'warn', fit === 'short' ? 'The description is short: ' + n(dl, 'character') + '.' : 'The description is too wide for Google: ' + dl + ' characters.', fit === 'short' ? 'Extend it with a benefit and a call to action. It should fill about two lines in Google.' : 'Shorten it a little so Google is less likely to cut it.');
+    else if (fit) add('desc', 'Snippet', 'Meta description', 'high', 'pass', dl + ' characters. It should fit in Google.');
     else if (dl < dMin) add('desc', 'Snippet', 'Meta description', 'high', 'warn', 'The description is short: ' + n(dl, 'character') + '.', 'Extend it to ' + dMin + '–' + dMax + ' characters with a benefit and a call to action.');
     else if (dl > dMax) add('desc', 'Snippet', 'Meta description', 'high', 'warn', 'The description is long: ' + dl + ' characters.', 'Shorten it to ' + dMax + ' characters or fewer so Google is less likely to cut it.');
     else add('desc', 'Snippet', 'Meta description', 'high', 'pass', 'Good length: ' + dl + ' characters.');
@@ -414,17 +437,20 @@
     if (norm(kw)) {
       const place = (id, name, level, text, fix) => {
         const m = matchKeyword(text, kw);
-        add('kw-' + id, 'Keyword', 'Keyword in ' + name, level, m === 'exact' || m === 'place' ? 'pass' : m === 'partial' ? 'warn' : 'fail',
-          m === 'exact' ? 'The exact keyword is there.' : m === 'place' ? placeText(placeForm(text, kw)) : m === 'partial' ? 'The main words are there, but not as the exact phrase.' : 'The keyword is not there.', fix);
+        add('kw-' + id, 'Keyword', 'Keyword in ' + name, level, m === 'exact' || m === 'place' ? 'pass' : m === 'partial' || m === 'plural' ? 'warn' : 'fail',
+          m === 'exact' ? 'The exact keyword is there.' : m === 'place' ? placeText(placeForm(text, kw)) : m === 'plural' ? pluralText(pluralForm(text, kw)) : m === 'partial' ? 'The main words are there, but not as the exact phrase.' : 'The keyword is not there.', fix);
       };
       place('title', 'title', 'high', d.title, 'Put "' + kw + '" in the title, near the start, in a natural way.');
-      place('h1', 'H1', 'high', h1Text.map((h) => h.text).join(' | '), 'Use "' + kw + '" in the H1 in a natural way.');
+      // Look at each H1 alone, so words from different headings do not count together.
+      const rank = ['exact', 'place', 'plural', 'partial', 'none'];
+      place('h1', 'H1', 'high', h1Text.map((h) => h.text).sort((a, b) => rank.indexOf(matchKeyword(a, kw)) - rank.indexOf(matchKeyword(b, kw)))[0] || '', 'Use "' + kw + '" in the H1 in a natural way.');
       place('desc', 'description', 'medium', d.description, 'Mention "' + kw + '" once in the meta description.');
       place('intro', 'first 50 words', 'medium', d.intro, 'Mention "' + kw + '" in the opening paragraph.');
       const h2 = d.headings.filter((h) => h.level === 2).map((h) => matchKeyword(h.text, kw));
       const h2Place = d.headings.filter((h) => h.level === 2).map((h) => placeForm(h.text, kw)).find(Boolean);
-      const h2Status = h2.includes('exact') || h2Place ? 'pass' : h2.includes('partial') ? 'warn' : 'fail';
-      add('kw-h2', 'Keyword', 'Keyword in an H2', 'medium', h2Status, h2.includes('exact') ? 'At least one H2 has the exact keyword.' : h2Place ? placeText(h2Place) : h2Status === 'warn' ? 'An H2 has the main words, but not as the exact phrase.' : 'No H2 has the keyword.', 'Use "' + kw + '" in one H2 where it reads naturally.');
+      const h2Plural = d.headings.filter((h) => h.level === 2).map((h) => pluralForm(h.text, kw)).find(Boolean);
+      const h2Status = h2.includes('exact') || h2Place ? 'pass' : h2Plural || h2.includes('partial') ? 'warn' : 'fail';
+      add('kw-h2', 'Keyword', 'Keyword in an H2', 'medium', h2Status, h2.includes('exact') ? 'At least one H2 has the exact keyword.' : h2Place ? placeText(h2Place) : h2Plural ? pluralText(h2Plural) : h2Status === 'warn' ? 'An H2 has the main words, but not as the exact phrase.' : 'No H2 has the keyword.', 'Use "' + kw + '" in one H2 where it reads naturally.');
       let path = new URL(d.url).pathname;
       try { path = decodeURIComponent(path); } catch { /* keep the encoded path */ }
       if (path === '/') add('kw-url', 'Keyword', 'Keyword in URL', 'low', 'info', 'This is the homepage, so the URL has no keyword.');
@@ -436,7 +462,8 @@
       if (d.images.length) add('kw-alt', 'Keyword', 'Keyword in alt text', 'low', altHit ? 'pass' : 'info', altHit ? 'At least one image alt text has the keyword.' : 'No image alt text has the keyword. Use it only if it describes the image.');
       const exact = countKeyword(d.text, kw), count = exact + placeForms(kw).reduce((sum, f) => sum + countKeyword(d.text, f.phrase), 0), size = norm(kw).split(' ').length, share = wc ? count * size / wc * 100 : 0;
       const heavy = count >= 8 && share > 4;
-      add('kw-count', 'Keyword', 'Keyword use', 'medium', !count || heavy ? 'warn' : 'pass', 'Used ' + n(count, 'time') + ' in the main content' + (heavy ? ', which looks like too much.' : '.') + (count > exact ? exact ? ' ' + (count - exact) + ' of them with the other form of the place name.' : ' Always with the other form of the place name.' : ''), heavy ? 'Replace some of them with other words that mean the same.' : 'Use "' + kw + '" a few times where it fits naturally.');
+      const near = count ? 0 : pluralForms(d.text, kw).length;
+      add('kw-count', 'Keyword', 'Keyword use', 'medium', !count || heavy ? 'warn' : 'pass', 'Used ' + n(count, 'time') + ' in the main content' + (heavy ? ', which looks like too much.' : '.') + (count > exact ? exact ? ' ' + (count - exact) + ' of them with the other form of the place name.' : ' Always with the other form of the place name.' : '') + (near ? ' The singular or plural form is there ' + n(near, 'time') + '.' : ''), heavy ? 'Replace some of them with other words that mean the same.' : 'Use "' + kw + '" a few times where it fits naturally.');
     }
 
     const scored = out.filter((c) => c.status in VALUE);
@@ -451,6 +478,6 @@
     return { score, checks: out, top, more, topTitle, index: idx, local };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, placeForm, placeText, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, placeForm, placeText, pluralForm, pluralText, descriptionFit, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
 })(typeof self !== 'undefined' ? self : this);

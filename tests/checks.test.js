@@ -115,7 +115,7 @@ test('a keyword that is not in the URL costs no points, and unloaded images are 
 test('keyword matching', () => {
   assert.equal(C.matchKeyword('Best Kitchen-Remodeling in town', 'kitchen remodeling'), 'exact');
   assert.equal(C.matchKeyword('Remodeling your kitchen', 'kitchen remodeling'), 'partial');
-  assert.equal(C.matchKeyword('Kitchens', 'kitchen'), 'none');
+  assert.equal(C.matchKeyword('Kitchens', 'kitchen'), 'plural');
   assert.equal(C.countKeyword('seo seo seo', 'seo'), 3);
   assert.equal(C.countKeyword("Contractor\u2019s café", "contractor's cafe"), 1);
   assert.equal(C.matchKeyword('চট্টগ্রামে এসইও সেবা', 'এসইও সেবা'), 'exact');
@@ -219,4 +219,26 @@ test('the other form of a place name counts as the same keyword', () => {
   assert.equal(c('kw-h1').found, 'Found with "NYC" instead of "New York City".');
   assert.equal(c('kw-h2').status, 'pass');
   assert.equal(c('kw-count').found, 'Used 2 times in the main content. 1 of them with the other form of the place name.');
+});
+
+test('a plural is a warning, not a problem', () => {
+  const kw = 'Roof Inspection in New York City';
+  assert.equal(C.matchKeyword('Exceptional roof inspections in NYC by our team', kw), 'plural');
+  assert.equal(C.matchKeyword('Roofing companies near you', 'roofing company'), 'plural');
+  assert.equal(C.matchKeyword('Glass doors', 'glas door'), 'none');
+  const d = { ...base(), intro: 'Exceptional roof inspections in NYC by our team.', text: 'Exceptional roof inspections in NYC by our team.' };
+  const c = (id) => C.runChecks(d, kw).checks.find((x) => x.id === id);
+  assert.equal(c('kw-intro').status, 'warn');
+  assert.equal(c('kw-intro').found, 'Found as "roof inspections in nyc". That is close, but not the exact keyword.');
+  assert.equal(c('kw-count').found, 'Used 0 times in the main content. The singular or plural form is there 1 time.');
+});
+test('words from different H1 headings do not count together', () => {
+  const d = { ...base(), headings: [{ level: 1, text: 'How we work' }, { level: 1, text: 'Install a roof' }, { level: 1, text: 'New shingles' }] };
+  assert.equal(status(d, 'kw-h1', 'how to install roof shingles'), 'fail');
+});
+test('the width decides for a Bangla description', () => {
+  const text = 'গণতন্ত্র প্রতিষ্ঠার যুদ্ধ এখনো শেষ হয়নি উল্লেখ করে এই যুদ্ধের জন্য '.repeat(3);
+  const d = (w) => ({ ...base(), description: text, descriptions: [text], descriptionCount: 1, descriptionWidth: w });
+  assert.equal(status(d(940), 'desc'), 'pass'); assert.equal(status(d(1100), 'desc'), 'warn'); assert.equal(status(d(300), 'desc'), 'warn');
+  assert.equal(C.descriptionFit('A normal English description', 940), '');
 });

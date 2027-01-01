@@ -74,6 +74,7 @@ body.popup [role=tabpanel]{padding:18px 22px 24px}
 .chips .go{background:var(--mark);color:#17212b}
 .kw{background:var(--soft);border-radius:10px;padding:13px 14px;margin-top:18px}
 #place-form{margin-top:0}
+.kw .linkish{background:none;border:0;padding:6px 0 0;color:var(--link);text-decoration:underline;font-weight:400;font-size:13px;cursor:pointer;text-align:left}.kw .linkish[hidden]{display:none}
 .kw label,.field label{display:block;font-weight:600;font-size:13px;margin-bottom:5px}
 .row{display:flex;gap:7px}
 .row input{flex:1;min-width:0}

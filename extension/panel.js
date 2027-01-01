@@ -3,7 +3,7 @@ const C = FixListChecks;
 const ICON = { pass: '✓', warn: '!', fail: '✕', info: 'i' };
 const WORD = { pass: 'Passed', warn: 'Warning', fail: 'Problem', info: 'Note' };
 const POPUP = new URLSearchParams(location.search).get('view') === 'popup';
-let placeSite = '', windowId, tabId, data, result, scanNo = 0, mobile = false, brand = {}, bannerFor = '', reloading = 0;
+let placeSite = '', keywordPage = '', lastKeyword = '', keywords = {}, windowId, tabId, data, result, scanNo = 0, mobile = false, brand = {}, bannerFor = '', reloading = 0;
 
 function h(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -43,13 +43,21 @@ async function scan(id) {
   const same = data && data.url === got.url;
   const untouched = same && $('new-title').value === data.title && $('new-desc').value === data.description;
   tabId = id; data = got; bannerFor = '';
-  data.titleWidth = width(data.title, TITLE_FONT);
+  data.titleWidth = width(data.title, TITLE_FONT); data.descriptionWidth = width(data.description, DESC_FONT);
   if (untouched) { $('new-title').value = data.title; $('new-desc').value = data.description; }
   if (!same) {
     const d = (await getDrafts())[data.url];
     if (mine !== scanNo) return;
     $('new-title').value = d ? d.title : data.title; $('new-desc').value = d ? d.desc : data.description;
   }
+  // A keyword belongs to one page. It comes back with that page, and another page can take it over with one click.
+  const pageKey = data.url.split(/[?#]/)[0];
+  if (keywordPage !== pageKey) {
+    const old = $('keyword').value.trim();
+    if (old) { lastKeyword = old; if (keywordPage) keywords[keywordPage] = old; }
+    keywordPage = pageKey; $('keyword').value = keywords[pageKey] || ''; saveForm();
+  }
+  showKeywordOffer();
   // A typed place belongs to one website.
   const site = new URL(data.url).hostname;
   if (placeSite !== site) { $('place').value = ''; placeSite = site; saveForm(); }
@@ -138,12 +146,12 @@ function cut(text, font, max) {
 const TITLE_FONT = '20px Arial, sans-serif', DESC_FONT = '14px Arial, sans-serif';
 // Width decides for titles: a title over the guide is fine when it still fits.
 function meter(el, text, [min, max], tooWide, byWidth) {
-  const len = [...text].length;
-  const st = !len ? 'fail' : len < min || (len > max && !byWidth) || tooWide ? 'warn' : 'pass';
-  const say = !len ? 'Empty' : len < min ? (min - len) + ' more to reach ' + min : len > max ? byWidth && !tooWide ? 'A little long, but it should fit in Google' : (len - max) + ' over the limit' : tooWide ? 'Good count, but wide letters may get cut off' : 'Good length';
+  const len = [...text].length, fit = byWidth ? '' : C.descriptionFit(text, width(text, DESC_FONT));
+  const st = fit ? fit === 'good' ? 'pass' : 'warn' : !len ? 'fail' : len < min || (len > max && !byWidth) || tooWide ? 'warn' : 'pass';
+  const say = fit ? { good: 'It should fit in Google', short: 'A little short', long: 'Too wide for Google' }[fit] : !len ? 'Empty' : len < min ? (min - len) + ' more to reach ' + min : len > max ? byWidth && !tooWide ? 'A little long, but it should fit in Google' : (len - max) + ' over the limit' : tooWide ? 'Good count, but wide letters may get cut off' : 'Good length';
   const kw = $('keyword').value.trim(), m = kw && C.norm(kw) ? C.matchKeyword(text, kw) : '';
   const bar = h('i'); bar.style.width = Math.min(100, len / max * 100) + '%';
-  el.replaceChildren(h('div', { class: 'bar ' + st }, bar), h('span', { class: st }, len + ' / ' + min + '–' + max + ' characters. ' + say + '.'), ...(m ? [h('span', { class: 'sub' }, icon(m === 'exact' || m === 'place' ? 'pass' : m === 'partial' ? 'warn' : 'fail'), m === 'exact' ? ' Keyword is in the text' : m === 'place' ? ' ' + C.placeText(C.placeForm(text, kw)) : m === 'partial' ? ' Keyword words are there, but not as a phrase' : ' Keyword is missing')] : []));
+  el.replaceChildren(h('div', { class: 'bar ' + st }, bar), h('span', { class: st }, len + (fit ? '' : ' / ' + min + '–' + max) + ' characters. ' + say + '.'), ...(m ? [h('span', { class: 'sub' }, icon(m === 'exact' || m === 'place' ? 'pass' : m === 'partial' || m === 'plural' ? 'warn' : 'fail'), m === 'exact' ? ' Keyword is in the text' : m === 'place' ? ' ' + C.placeText(C.placeForm(text, kw)) : m === 'plural' ? ' ' + C.pluralText(C.pluralForm(text, kw)) : m === 'partial' ? ' Keyword words are there, but not as a phrase' : ' Keyword is missing')] : []));
 }
 function renderSnippet() {
   const t = $('new-title').value.replace(/\s+/g, ' ').trim(), d = $('new-desc').value.replace(/\s+/g, ' ').trim();
@@ -166,8 +174,14 @@ function long(list, make, max = 100) {
 const isWeb = (u) => /^https?:/i.test(u);
 const link = (u, text) => isWeb(u) ? h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, text || u) : h('span', {}, text || u);
 const imageIssue = (i) => [i.alt === null && !i.decorative && 'No alt text', i.broken && 'Broken', i.big && 'Oversized', i.noSize && 'No width and height', i.waiting && 'Not loaded'].filter(Boolean).join(', ');
+// The file name, or the end of the address when the file has no real name.
+function imageName(src) {
+  if (src.startsWith('data:')) return 'Embedded image';
+  const file = decodeURIComponentSafe(src.split(/[?#]/)[0].split('/').pop());
+  return file.length > 3 ? file : C.shortUrl(src);
+}
 function imageRow(i, big) {
-  const name = i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src;
+  const name = imageName(i.src);
   const noAlt = i.alt === null && !i.decorative, bad = [i.broken && 'Broken', i.big && big !== true && 'Oversized', i.noSize && 'No width and height', i.waiting && 'Not loaded'].filter(Boolean).join(', ');
   return h('li', {}, link(i.src, name),
     h('span', { class: noAlt ? 'alt warn' : 'alt' }, i.alt ? 'Alt: ' + i.alt : i.alt === null ? noAlt ? 'No alt text' : 'No alt text, marked as decoration' : 'Alt is empty'),
@@ -387,7 +401,7 @@ $('logo-remove').addEventListener('click', () => { brand.logo = ''; $('r-logo').
 // The exact images and links behind each problem, so a developer can find them.
 const { shortUrl } = C;
 function evidence() {
-  const name = (i) => i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src;
+  const name = (i) => imageName(i.src);
   const url = (u) => isWeb(u) ? u : '';
   const group = (title, list, head) => {
     const map = new Map();
@@ -449,7 +463,7 @@ function details() {
     headings: data.headings.slice(0, 400).map((x) => ({ level: x.level, text: x.text || '(empty)' })),
     phrases: [C.topPhrases(data.text, 2), C.topPhrases(data.text, 3)],
     widgetImages: data.images.filter((i) => i.widget).length,
-    images: once(data.images.filter((i) => !i.widget).map((i) => ({ name: i.src.startsWith('data:') ? 'Embedded image' : decodeURIComponentSafe(i.src.split(/[?#]/)[0].split('/').pop()) || i.src, url: isWeb(i.src) ? i.src : '', alt: i.alt ? cutText(i.alt, 125) + (i.alt.length > 125 ? ' (' + i.alt.length + ' characters)' : '') : i.alt === null && !i.decorative ? 'No alt text' : 'Empty (decoration)', noAlt: i.alt === null && !i.decorative, size: i.w ? i.w + ' × ' + i.h : i.waiting ? 'Not loaded' : 'Unknown' })), (x) => x.url + '|' + x.alt, 300),
+    images: once(data.images.filter((i) => !i.widget).map((i) => ({ name: imageName(i.src), url: isWeb(i.src) ? i.src : '', alt: i.alt ? cutText(i.alt, 125) + (i.alt.length > 125 ? ' (' + i.alt.length + ' characters)' : '') : i.alt === null && !i.decorative ? 'No alt text' : 'Empty (decoration)', noAlt: i.alt === null && !i.decorative, size: i.w ? i.w + ' × ' + i.h : i.waiting ? 'Not loaded' : 'Unknown' })), (x) => x.url + '|' + x.alt, 300),
     links: { inside: byAddress(inText, 200, true), outside: byAddress(web('external'), 200), menu: web('internal').length - inText.length, nofollow: L.filter((l) => l.nofollow && ['internal', 'external'].includes(l.kind)).length },
     schema: C.schemaReport(data.schema.items).slice(0, 40).map((x) => {
       let fields;
@@ -473,6 +487,7 @@ async function openReport(full) {
     url: data.url, moved: data.moved, title: data.title, description: data.description, newTitle: $('new-title').value.trim(), newDescription: $('new-desc').value.trim(),
     facts: { levels: [1, 2, 3, 4, 5, 6].map((n) => data.headings.filter((x) => x.level === n).length), words: data.wordCount, images: data.images.length, internal: data.links.filter((l) => l.kind === 'internal').length, external: data.links.filter((l) => l.kind === 'external').length },
     local: result.local && result.local.isLocal ? { rows: result.local.rows.map((x) => ({ label: x.label, value: x.value, where: x.where })), spots: result.local.spots } : null,
+    noSpeed: !data.speed || data.speed.hidden ? 'Not measured, because the page opened in a background tab. Reload the page while you look at it, then scan again.' : data.moved ? 'Not measured, because this site changed pages without reloading. Reload the page, then scan again.' : '',
     speed: data.speed && !data.speed.hidden && !data.moved ? METRICS.map(([k, name]) => ({ name, value: speedText(k, data.speed[k]), status: C.speedStatus(k, data.speed[k]) })).filter((x, i, all) => all.some((y) => y.status !== 'info')) : [],
     evidence: evidence(), full: full ? details() : null, more: result.more, score: result.score, checks: result.checks, top: result.top, topTitle: result.topTitle, index: result.index } });
   chrome.tabs.create({ url: chrome.runtime.getURL('report.html') + '?id=' + id });
@@ -489,7 +504,14 @@ async function saveDraft() {
   if (title !== data.title || desc !== data.description) drafts[url] = { title, desc };
   await chrome.storage.session.set({ drafts: Object.fromEntries(Object.entries(drafts).slice(-20)) });
 }
-const saveForm = () => chrome.storage.session.set({ form: { keyword: $('keyword').value, place: $('place').value, placeSite, client: $('r-client').value, note: $('r-note').value } });
+function showKeywordOffer() {
+  const offer = $('keyword-again');
+  offer.hidden = !lastKeyword || !!$('keyword').value.trim();
+  offer.textContent = 'Use "' + (lastKeyword.length > 40 ? lastKeyword.slice(0, 40) + '…' : lastKeyword) + '" again';
+}
+$('keyword-again').onclick = () => { $('keyword').value = lastKeyword; keywords[keywordPage] = lastKeyword; showKeywordOffer(); saveForm(); render(); };
+$('keyword').addEventListener('input', () => { const k = $('keyword').value.trim(); if (k) keywords[keywordPage] = k; else delete keywords[keywordPage]; showKeywordOffer(); });
+const saveForm = () => chrome.storage.session.set({ form: { keywordPage, lastKeyword, keywords, keyword: $('keyword').value, place: $('place').value, placeSite, client: $('r-client').value, note: $('r-note').value } });
 ['keyword', 'place', 'r-client', 'r-note'].forEach((id) => $(id).addEventListener('input', saveForm));
 
 // "Keep open" moves FixList from the pop-up to Chrome's side panel.
@@ -552,7 +574,7 @@ if (POPUP) { document.body.classList.add('popup'); $('keep').hidden = false; $('
   brand = (await chrome.storage.local.get('brand')).brand || {};
   $('r-name').value = brand.name || ''; $('r-site').value = brand.site || ''; $('r-credit').checked = brand.credit !== false; showLogo();
   const form = (await chrome.storage.session.get('form')).form || {};
-  $('keyword').value = form.keyword || ''; $('place').value = form.place || ''; placeSite = form.placeSite || ''; $('r-client').value = form.client || ''; $('r-note').value = form.note || '';
+  $('keyword').value = form.keyword || ''; $('place').value = form.place || ''; placeSite = form.placeSite || ''; keywordPage = form.keywordPage || ''; lastKeyword = form.lastKeyword || ''; keywords = form.keywords || {}; $('r-client').value = form.client || ''; $('r-note').value = form.note || '';
   if (POPUP) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     tabId = tab.id;
