@@ -21,7 +21,8 @@
     return clean(copy.textContent);
   };
   // Some plugins write "&amp;" in schema names.
-  const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#(\d{2,6});/g, (all, n) => +n < 1114112 ? String.fromCodePoint(+n) : all);
+  const decodeOnce = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#(\d{2,6});/g, (all, n) => +n < 1114112 ? String.fromCodePoint(+n) : all);
+  const decode = (s) => decodeOnce(decodeOnce(s)); // Some names are coded twice.
   const UNSPACED = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/g;
 
   function wordsOf(text) {
