@@ -18,11 +18,9 @@ A free Chrome extension that checks the on-page SEO of any page and tells you wh
 
 No login, no paid plan, no tracking. Checks run in your browser. See [PRIVACY.md](PRIVACY.md).
 
-These pictures are from version 1.2.3.
+![Rankuva showing the page details](store/screenshot-1.png)
 
-![The extension showing the page details](store/screenshot-1.png)
-
-![The extension showing the top 5 fixes](store/screenshot-2.png)
+![Rankuva showing the top 5 fixes](store/screenshot-2.png)
 
 ## Install from this folder (for developers)
 
