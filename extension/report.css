@@ -38,7 +38,8 @@ h3+.small,h3+.small+.small,h3+.small+.small+.small{break-after:avoid}
 .pass{color:#13764a}.warn{color:#9a5b00}.fail{color:#c0282d}.info{color:#5a6671}
 .fine{font-size:12px;color:#5a6671;margin-top:14px;break-before:avoid}
 @page{size:A4;margin:14mm 15mm}
-@media print{body{background:#fff}.bar{display:none}main{margin:0;padding:0;max-width:none;zoom:var(--fit,1)}}
+.tip{background:#ffd23f;color:#17212b;padding:10px 20px;text-align:center;font-size:13px}
+@media print{body{background:#fff}.bar,.tip{display:none}main{margin:0;padding:0;max-width:none;zoom:var(--fit,1)}}
 .measure main{margin:0;padding:0;max-width:none;width:680px}
 tbody tr:nth-child(2),tbody tr:nth-last-child(-n+2){break-before:avoid}
 .speed td:first-child{width:270px}

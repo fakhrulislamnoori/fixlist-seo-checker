@@ -103,7 +103,7 @@ function renderSummary() {
   const kw = result.checks.filter((c) => c.id.startsWith('kw-'));
   $('kw-places').replaceChildren(...kw.map((c) => h('li', { title: c.found }, icon(c.status), ' ', c.id === 'kw-count' ? c.found.replace(/ in the main content.*/, '') : c.name.replace(/^Keyword in (an )?/, '').replace(/^./, (x) => x.toUpperCase()))));
   $('fix-title').textContent = result.topTitle;
-  $('fixes').replaceChildren(...(result.top.length ? result.top.map((c) => h('li', {}, h('div', {}, h('b', {}, c.name), level(...LEVEL[c.level]), h('p', { class: 'found' }, c.found), h('p', {}, c.fix), TAB[c.id] && h('button', { type: 'button', class: 'plain', onclick: () => openTab($('t-' + TAB[c.id])) }, 'Open ' + NAME[TAB[c.id]])))) : [h('li', {}, h('p', {}, 'This page passed all Rankuva checks. Content quality, backlinks and rankings are not checked.'))]));
+  $('fixes').replaceChildren(...(result.top.length ? result.top.map((c) => h('li', {}, h('div', {}, h('b', {}, c.name), level(...LEVEL[c.level]), h('p', { class: 'found' }, c.found), h('p', {}, c.fix), TAB[c.id] && h('button', { type: 'button', class: 'plain', onclick: () => openTab($('t-' + TAB[c.id])) }, 'Open ' + NAME[TAB[c.id]])))) : [h('li', {}, h('p', {}, C.allPassed(result.checks)))]));
   const by = (st) => result.checks.filter((c) => c.status === st);
   const groups = [['fail', 'Problems'], ['warn', 'Warnings'], ['pass', 'Passed'], ['info', 'Notes']];
   const chip = (st, t) => by(st).length ? h('button', { type: 'button', class: st, onclick: () => { const d = $('all').querySelector('[data-group=' + st + ']'); d.open = true; d.scrollIntoView(); } }, t) : '';

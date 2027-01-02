@@ -3,7 +3,7 @@ function h(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) 
 const table = (cls, head, rows) => { const t = h('table', cls, h('thead', '', h('tr', '', head.map((x) => h('th', '', x)))), h('tbody', '', rows)); return t; };
 
 // The client does not have Rankuva, so leave out hints about its tabs.
-const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
+const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '').replace(' ' + RankuvaChecks.SCROLL, '');
 const anchor = (text, url) => url ? Object.assign(h('a', '', text), { href: url, target: '_blank', rel: 'noopener' }) : text;
 
 // The second half: everything Rankuva found on the page.
@@ -96,11 +96,14 @@ function addDetails(page, r, host, fact) {
   page.append(
     h('h1', '', 'On-page SEO report'),
     h('p', 'meta', r.client && h('span', '', 'Prepared for ' + r.client, h('br')), r.url, h('br'), new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), r.keyword && h('span', '', h('br'), 'Target keyword: ' + r.keyword)));
+  // Shown on the screen only, so it is not in the client's PDF.
+  const sizes = r.checks.find((c) => c.id === 'big');
+  if (sizes && sizes.found.includes(RankuvaChecks.SCROLL)) page.before(h('p', 'tip', 'Some images had not loaded, so this report is not complete. Go back to the page, scroll to the bottom, click Scan again and make the report again. This message is not in the PDF.'));
   if (r.moved) page.append(h('p', 'note warn', 'This page was checked without a full reload, so some tags may belong to the previous page. Reload the page and create the report again.'));
   if (r.note) page.append(h('p', 'note', r.note));
   const n = h('b', r.score >= 80 ? 'pass' : r.score >= 50 ? 'warn' : 'fail', String(r.score), h('small', '', 'out of 100'));
   page.append(h('section', 'score', n, h('div', '', h('strong', !r.index.ok ? 'fail' : r.index.other ? 'warn' : 'pass', !r.index.ok ? 'Google cannot index this page' : r.index.other ? 'Google may index another page instead' : 'Nothing blocks Google from indexing this page'), h('p', '', r.index.ok && r.index.other ? 'The canonical tag points to a different address.' : r.index.reason), h('p', 'found', num(count('fail'), 'problem') + ', ' + num(count('warn'), 'warning') + ', ' + count('pass') + ' passed'))));
-  if (!r.top.length) page.append(h('p', 'note', 'This page passed all Rankuva checks. Content quality, backlinks and rankings are not checked.'));
+  if (!r.top.length) page.append(h('p', 'note', forClient(RankuvaChecks.allPassed(r.checks))));
   const chars = (t) => { const k = [...t].length; return ' (' + k + (k === 1 ? ' character)' : ' characters)'); };
   const fact = (k, v) => h('tr', '', h('td', '', k), h('td', '', v));
   page.append(h('h2', '', 'Page details'), h('table', 'facts', h('tbody', '',
@@ -108,8 +111,8 @@ function addDetails(page, r, host, fact) {
     fact('Description', r.description ? h('span', '', r.description, h('span', 'found', chars(r.description))) : 'Missing'),
     fact('Headings', r.facts.levels.map((x, i) => 'H' + (i + 1) + ': ' + x).join('    ')),
     fact('Content', num(r.facts.words, 'word') + ', ' + num(r.facts.images, 'image') + ', ' + num(r.facts.internal + r.facts.external, 'link') + ' (' + r.facts.internal + ' internal, ' + r.facts.external + ' external)'))));
-  if (r.top.length) page.append(h('h2', '', r.topTitle), h('ol', '', r.top.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', c.found), h('p', '', forClient(c.fix)))))));
-  if ((r.more || []).length) page.append(h('h2', '', 'Then fix these'), h('ol', 'next', r.more.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', c.found), h('p', '', forClient(c.fix)))))));
+  if (r.top.length) page.append(h('h2', '', r.topTitle), h('ol', '', r.top.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', forClient(c.found)), h('p', '', forClient(c.fix)))))));
+  if ((r.more || []).length) page.append(h('h2', '', 'Then fix these'), h('ol', 'next', r.more.map((c) => h('li', '', h('div', '', h('strong', '', c.name), h('p', 'found', forClient(c.found)), h('p', '', forClient(c.fix)))))));
   const rows = [['Title', r.title, r.newTitle], ['Description', r.description, r.newDescription]].filter(([, a, z]) => z && a !== z);
   if (rows.length) page.append(h('h2', '', 'Suggested search snippet'), table('snip', ['', 'Current', 'Suggested'], rows.map(([k, a, z]) => h('tr', '', h('td', '', k), h('td', '', a || 'None'), h('td', '', z)))));
   if (r.local) {
@@ -122,7 +125,7 @@ function addDetails(page, r, host, fact) {
   else if (r.speed && r.speed.length) page.append(h('h2', '', 'Page speed'), h('table', 'facts speed', h('tbody', '', r.speed.map((x) => h('tr', '', h('td', '', x.name), h('td', x.status, x.value))))), h('p', 'found small', 'Measured on one computer during one visit. Good is up to 2.5 s for LCP, 0.1 for CLS, 1.8 s for FCP and 0.8 s for TTFB.'));
   ['Snippet', 'Content', 'Images', 'Keyword', 'Links', 'Local', 'Technical'].forEach((area) => {
     const list = r.checks.filter((c) => c.area === area);
-    if (list.length) page.append(h('h2', '', { Snippet: 'Title and description', Local: 'Local SEO', Technical: 'Technical SEO' }[area] || area), table('', ['Result', 'Check', 'What we found'], list.map((c) => h('tr', '', h('td', c.status, WORD[c.status]), h('td', '', c.name), h('td', '', c.found)))));
+    if (list.length) page.append(h('h2', '', { Snippet: 'Title and description', Local: 'Local SEO', Technical: 'Technical SEO' }[area] || area), table('', ['Result', 'Check', 'What we found'], list.map((c) => h('tr', '', h('td', c.status, WORD[c.status]), h('td', '', c.name), h('td', '', forClient(c.found))))));
   });
   if (r.evidence.length) {
     page.append(h('h2', '', 'Where to find the problems'));

@@ -259,3 +259,10 @@ test('the main part of a business name counts as on the page', () => {
   const name = (x) => C.runChecks({ ...base(), local: local({ name: { schema: 'Example Contractor - Kitchens in Austin', page: false, ...x } }) }, '').local.rows[0];
   assert.equal(name({}).where, 'schema'); assert.equal(name({ main: 'Example Contractor' }).where, 'both'); assert.equal(name({ main: 'Example Contractor' }).as, 'Example Contractor');
 });
+test('image sizes that could not be checked give a note, not a pass', () => {
+  const big = (images) => C.runChecks({ ...base(), images }, '').checks.find((c) => c.id === 'big');
+  const wait = { src: 'a.jpg', alt: 'x', waiting: true }, ok = { src: 'b.jpg', alt: 'x' }, large = { src: 'c.jpg', alt: 'x', big: true };
+  assert.equal(big([ok]).status, 'pass'); assert.equal(big([ok, wait]).status, 'info'); assert.equal(big([large, wait]).status, 'warn');
+  assert.equal(big([large]).found, '1 image at least 3 times wider than shown.');
+  assert.match(C.allPassed([big([ok, wait])]), /^No problems were found, but 1 image had not loaded/); assert.match(C.allPassed([big([ok])]), /passed all/);
+});

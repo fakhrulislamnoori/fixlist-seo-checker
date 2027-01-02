@@ -171,6 +171,12 @@
     return width > 960 ? 'long' : width < 640 ? 'short' : 'good';
   }
   // Twice the shown width keeps an image sharp on phones and good screens.
+  // Only for the person who runs the check. The client report leaves it out.
+  const SCROLL = 'Scroll to the bottom of the page, then click Scan again.';
+  const allPassed = (checks) => {
+    const big = checks.find((c) => c.id === 'big');
+    return (big && big.status === 'info' ? 'No problems were found, but ' + big.found : 'This page passed all Rankuva checks.') + ' Content quality, backlinks and rankings are not checked.';
+  };
   const goodWidth = (i) => Math.ceil(i.shown * 2 / 10) * 10;
   // What to say about the real size of a sharing image.
   function shareImage(w, h) {
@@ -400,7 +406,7 @@
 
     const big = d.images.filter((i) => i.big).length;
     const waiting = d.images.filter((i) => i.waiting).length;
-    if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : 'pass', (big ? n(big, 'image') + ' at least 3 times wider than shown.' : 'No image is 3 times wider than shown.') + (waiting ? ' ' + n(waiting, 'image') + ' had not loaded, so the size was not checked.' : ''), 'Resize the images to about twice the width they appear, so they stay sharp on phones, then compress them or use WebP.');
+    if (d.images.length) add('big', 'Images', 'Oversized images', 'low', big ? 'warn' : waiting ? 'info' : 'pass', (big ? n(big, 'image') + ' at least 3 times wider than shown.' + (waiting ? ' ' : '') : waiting ? '' : 'No image is 3 times wider than shown.') + (waiting ? n(waiting, 'image') + ' had not loaded, so the size was not checked. ' + SCROLL : ''), 'Resize the images to about twice the width they appear, so they stay sharp on phones, then compress them or use WebP.');
 
     const bare = d.images.filter((i) => i.noSize).length;
     if (d.images.length) add('size', 'Images', 'Image width and height', 'low', bare ? 'warn' : 'pass', bare ? n(bare, 'image') + (bare === 1 ? ' has' : ' have') + ' no width and height.' : 'Every image has a set size.', 'Add width and height to each image tag, so the page does not jump while it loads. The Images tab lists them.');
@@ -483,6 +489,6 @@
     return { score, checks: out, top, more, topTitle, index: idx, local };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, placeForm, placeText, pluralForm, pluralText, descriptionFit, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, placeForm, placeText, pluralForm, pluralText, descriptionFit, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, SCROLL, allPassed, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RankuvaChecks = api;
 })(typeof self !== 'undefined' ? self : this);
