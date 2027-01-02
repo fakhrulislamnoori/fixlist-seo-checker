@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const C = FixListChecks;
+const C = RankuvaChecks;
 const ICON = { pass: '✓', warn: '!', fail: '✕', info: 'i' };
 const WORD = { pass: 'Passed', warn: 'Warning', fail: 'Problem', info: 'Note' };
 const POPUP = new URLSearchParams(location.search).get('view') === 'popup';
@@ -35,9 +35,9 @@ async function scan(id) {
   $('rescan').disabled = false; $('rescan').textContent = 'Scan again';
   if (!got || !got.html) {
     if (/must request permission|Cannot access contents of (the )?(page|url)/i.test(error) && !/chrome:|chrome-extension:|gallery/i.test(error)) {
-      if (data) notice('Click the FixList icon in the Chrome toolbar to check this page.');
-      else showEmpty('Click the FixList icon', 'Chrome gives FixList access to a page only when you click its icon in the toolbar.');
-    } else { data = null; $('rescan').hidden = true; $('url').textContent = ''; showEmpty('This page cannot be checked', 'Chrome does not let extensions read some pages, such as Chrome settings, the Chrome Web Store, new tabs and PDF files. Open a normal web page and click the FixList icon.'); }
+      if (data) notice('Click the Rankuva icon in the Chrome toolbar to check this page.');
+      else showEmpty('Click the Rankuva icon', 'Chrome gives Rankuva access to a page only when you click its icon in the toolbar.');
+    } else { data = null; $('rescan').hidden = true; $('url').textContent = ''; showEmpty('This page cannot be checked', 'Chrome does not let extensions read some pages, such as Chrome settings, the Chrome Web Store, new tabs and PDF files. Open a normal web page and click the Rankuva icon.'); }
     return;
   }
   const same = data && data.url === got.url;
@@ -101,7 +101,7 @@ function renderSummary() {
   const kw = result.checks.filter((c) => c.id.startsWith('kw-'));
   $('kw-places').replaceChildren(...kw.map((c) => h('li', { title: c.found }, icon(c.status), ' ', c.id === 'kw-count' ? c.found.replace(/ in the main content.*/, '') : c.name.replace(/^Keyword in (an )?/, '').replace(/^./, (x) => x.toUpperCase()))));
   $('fix-title').textContent = result.topTitle;
-  $('fixes').replaceChildren(...(result.top.length ? result.top.map((c) => h('li', {}, h('div', {}, h('b', {}, c.name), level(...LEVEL[c.level]), h('p', { class: 'found' }, c.found), h('p', {}, c.fix), TAB[c.id] && h('button', { type: 'button', class: 'plain', onclick: () => openTab($('t-' + TAB[c.id])) }, 'Open ' + NAME[TAB[c.id]])))) : [h('li', {}, h('p', {}, 'This page passed all FixList checks. Content quality, backlinks and rankings are not checked.'))]));
+  $('fixes').replaceChildren(...(result.top.length ? result.top.map((c) => h('li', {}, h('div', {}, h('b', {}, c.name), level(...LEVEL[c.level]), h('p', { class: 'found' }, c.found), h('p', {}, c.fix), TAB[c.id] && h('button', { type: 'button', class: 'plain', onclick: () => openTab($('t-' + TAB[c.id])) }, 'Open ' + NAME[TAB[c.id]])))) : [h('li', {}, h('p', {}, 'This page passed all Rankuva checks. Content quality, backlinks and rankings are not checked.'))]));
   const by = (st) => result.checks.filter((c) => c.status === st);
   const groups = [['fail', 'Problems'], ['warn', 'Warnings'], ['pass', 'Passed'], ['info', 'Notes']];
   const chip = (st, t) => by(st).length ? h('button', { type: 'button', class: st, onclick: () => { const d = $('all').querySelector('[data-group=' + st + ']'); d.open = true; d.scrollIntoView(); } }, t) : '';
@@ -223,7 +223,7 @@ function renderContent() {
   });
   $('p-content').replaceChildren(
     stats([[data.wordCount, 'main words'], [data.pageWords, 'whole page'], [data.headings.length, 'headings']]),
-    h('p', { class: 'fine' }, 'The whole page includes the menu, footer and widgets, and many tools show that number. FixList uses the main words.'),
+    h('p', { class: 'fine' }, 'The whole page includes the menu, footer and widgets, and many tools show that number. Rankuva uses the main words.'),
     fold('Headings (' + data.headings.length + ')', true, heads.length ? h('ul', { class: 'list' }, heads) : h('p', {}, 'No headings were found.'),
       heads.length ? h('div', { class: 'buttons' }, h('button', { type: 'button', onclick: () => copy(data.headings.map((x) => '  '.repeat(x.level - 1) + 'H' + x.level + ': ' + (x.text || '(empty)')).join('\n'), 'Headings') }, 'Copy headings'),
         h('button', { type: 'button', onclick: () => download('headings', [['Level', 'Heading', 'Words'], ...data.headings.map((x) => ['H' + x.level, x.text, x.text ? x.text.split(/\s+/).length : 0])]) }, 'Download headings (CSV)')) : ''),
@@ -297,7 +297,7 @@ function renderSpeed() {
   const it = S.item, js = S.blocking.filter((x) => x.type !== 'CSS'), css = S.blocking.filter((x) => x.type === 'CSS');
   const file = (x) => h('li', {}, h('span', { class: 'tag' }, x.type === 'CSS' ? 'CSS' : 'JS'), link(x.src, C.shortUrl(x.src, 95)));
   $('p-speed').replaceChildren(h('h2', {}, 'Page speed'),
-    h('p', { class: 'fine' }, 'Measured on your computer for this one visit. It is not a Google score, and it does not change the FixList score. Your internet connection and saved files change the numbers.'),
+    h('p', { class: 'fine' }, 'Measured on your computer for this one visit. It is not a Google score, and it does not change the Rankuva score. Your internet connection and saved files change the numbers.'),
     S.hidden || data.moved ? h('p', { class: 'fine' }, icon('warn'), S.hidden ? ' This page loaded in a background tab, so the numbers can be too high. Reload the page while you look at it, then click Scan again.' : ' This site changed pages without reloading, so the numbers belong to the first page. Reload the page, then click Scan again.') : '',
     h('div', {}, METRICS.map(row)),
     it ? h('div', {}, h('h2', {}, 'The biggest item'), h('p', {}, it.src ? link(it.src, C.shortUrl(it.src, 95)) : it.text ? '"' + it.text + '"' : '<' + it.tag + '>'),
@@ -335,7 +335,7 @@ function renderLocal() {
   const both = (w) => h('span', { class: 'src' }, yes(w === 'both' || w === 'page', 'On the page'), yes(w === 'both' || w === 'schema', 'In the schema'));
   const checks = result.checks.filter((c) => c.area === 'Local');
   const box = [];
-  if (!R.isLocal) box.push(h('p', { class: 'fine' }, 'This page does not look like a local business page, so FixList gives no local warnings. That is fine if the business does not serve one area.'));
+  if (!R.isLocal) box.push(h('p', { class: 'fine' }, 'This page does not look like a local business page, so Rankuva gives no local warnings. That is fine if the business does not serve one area.'));
   if (R.spots.length) box.push(h('h2', {}, 'Location in the main places'), h('p', { class: 'fine' }, 'Looking for: ' + R.places.slice(0, 6).join(', ') + (R.places.length > 6 ? ' and ' + (R.places.length - 6) + ' more' : '') + '. Short forms such as NYC and TX count too.'), h('dl', { class: 'facts' }, R.spots.map((x) => row(x.name, h('span', {}, icon(x.found ? 'pass' : 'warn'), x.found ? ' ' + x.found : ' No location')))));
   if (checks.length) box.push(h('h2', {}, 'Local checks'), h('div', {}, checks.map(item)));
   box.push(h('h2', {}, 'Business details'), h('dl', { class: 'facts' },
@@ -434,7 +434,7 @@ function fileName(u) {
   const s = C.shortUrl(u.split('?')[0], 400);
   return s.length > 88 ? '…' + s.slice(-87) : s;
 }
-// Everything FixList found on the page, for the second half of the report.
+// Everything Rankuva found on the page, for the second half of the report.
 function details() {
   const L = data.links, S = data.speed, web = (k) => L.filter((l) => l.kind === k), loc = data.local;
   // The same link or image often appears many times, so list it once with a count.
@@ -515,7 +515,7 @@ $('keyword').addEventListener('input', () => { const k = $('keyword').value.trim
 const saveForm = () => chrome.storage.session.set({ form: { keywordPage, lastKeyword, keywords, keyword: $('keyword').value, place: $('place').value, placeSite, client: $('r-client').value, note: $('r-note').value } });
 ['keyword', 'place', 'r-client', 'r-note'].forEach((id) => $(id).addEventListener('input', saveForm));
 
-// "Keep open" moves FixList from the pop-up to Chrome's side panel.
+// "Keep open" moves Rankuva from the pop-up to Chrome's side panel.
 async function keepOpen() {
   const opening = chrome.sidePanel.open({ windowId });
   await Promise.all([opening, chrome.storage.session.set({ ['scan_' + windowId]: { tabId, at: Date.now() } })]);
@@ -539,7 +539,7 @@ $('copy-html').onclick = () => {
 };
 $('reset').onclick = () => { $('new-title').value = data.title; $('new-desc').value = data.description; renderSnippet(); saveDraft(); };
 $('copy-results').onclick = () => {
-  const lines = ['FixList: ' + data.url, 'Score: ' + result.score + '/100', $('index-answer').querySelector('strong').textContent + '. ' + $('index-answer').querySelector('p').textContent];
+  const lines = ['Rankuva: ' + data.url, 'Score: ' + result.score + '/100', $('index-answer').querySelector('strong').textContent + '. ' + $('index-answer').querySelector('p').textContent];
   if ($('keyword').value.trim()) lines.push('Keyword: ' + $('keyword').value.trim());
   if (result.top.length) lines.push('', result.topTitle, ...result.top.map((c, i) => (i + 1) + '. ' + c.name + ': ' + c.found + ' ' + c.fix));
   lines.push('', 'All checks', ...result.checks.map((c) => '[' + WORD[c.status] + '] ' + c.name + ': ' + c.found));
@@ -579,7 +579,7 @@ if (POPUP) { document.body.classList.add('popup'); $('keep').hidden = false; $('
   if (POPUP) {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     tabId = tab.id;
-    // If the side panel is already open, update it instead of showing a second FixList.
+    // If the side panel is already open, update it instead of showing a second Rankuva.
     const taken = await chrome.runtime.sendMessage({ scanTab: tabId, inWindow: windowId }).catch(() => null);
     if (taken) { window.close(); return; }
     scan(tabId);

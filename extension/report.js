@@ -2,24 +2,24 @@ const WORD = { pass: 'Passed', warn: 'Warning', fail: 'Problem', info: 'Note' };
 function h(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.flat().filter(Boolean)); return e; }
 const table = (cls, head, rows) => { const t = h('table', cls, h('thead', '', h('tr', '', head.map((x) => h('th', '', x)))), h('tbody', '', rows)); return t; };
 
-// The client does not have FixList, so leave out hints about its tabs.
+// The client does not have Rankuva, so leave out hints about its tabs.
 const forClient = (t) => t.replace(/ The \w+ tab lists them\./, '');
 const anchor = (text, url) => url ? Object.assign(h('a', '', text), { href: url, target: '_blank', rel: 'noopener' }) : text;
 
-// The second half: everything FixList found on the page.
+// The second half: everything Rankuva found on the page.
 function addDetails(page, r, host, fact) {
   const F = r.full, head = (t) => page.append(h('h2', '', t)), sub = (t) => page.append(h('h3', '', t)), say = (t) => page.append(h('p', 'found small', t));
   const facts = (rows, cls = 'facts') => page.append(h('table', cls, h('tbody', '', rows)));
-  const rest = (g) => { if (g.more) page.append(h('p', 'found more', 'And ' + g.more + ' more. The CSV file from FixList has the full list.')); };
+  const rest = (g) => { if (g.more) page.append(h('p', 'found more', 'And ' + g.more + ' more. The CSV file from Rankuva has the full list.')); };
   const times = (x) => x.times > 1 && ' × ' + x.times;
-  page.append(h('h1', 'part', 'Full details'), h('p', 'meta', 'Everything FixList found on this page.'));
+  page.append(h('h1', 'part', 'Full details'), h('p', 'meta', 'Everything Rankuva found on this page.'));
 
   const S = F.social, title = S['og:title'] || r.title, desc = S['og:description'] || r.description, pic = S['og:image'];
   head('Social sharing (Open Graph and X)');
   const note = h('p', 'found small', pic ? 'The sharing image was too slow, so it is not shown here. Open the report again to see it.' : 'No sharing image is set (og:image). Add one of 1200 × 630 px.'), box = h('div', 'pic', 'No image');
   if (/^https?:/i.test(pic || '')) {
     const img = Object.assign(new Image(), { alt: '', referrerPolicy: 'no-referrer' });
-    img.onload = () => { const x = FixListChecks.shareImage(img.naturalWidth, img.naturalHeight); note.textContent = x.text; };
+    img.onload = () => { const x = RankuvaChecks.shareImage(img.naturalWidth, img.naturalHeight); note.textContent = x.text; };
     img.onerror = () => { box.replaceChildren('The image did not load'); note.textContent = 'The sharing image did not load.'; };
     img.src = pic;
     box.replaceChildren(img);
@@ -51,11 +51,11 @@ function addDetails(page, r, host, fact) {
   if (F.speed) {
     head('Speed details');
     const it = F.speed.item, B = F.speed.blocking;
-    facts([it ? fact('Biggest item (LCP)', it.src ? anchor(FixListChecks.shortUrl(it.src, 250), it.src) : it.text ? '"' + it.text + '"' : it.tag) : '', fact('Files that hold up the page', B.length ? String(B.length) : 'None')].filter(Boolean), 'facts wide');
+    facts([it ? fact('Biggest item (LCP)', it.src ? anchor(RankuvaChecks.shortUrl(it.src, 250), it.src) : it.text ? '"' + it.text + '"' : it.tag) : '', fact('Files that hold up the page', B.length ? String(B.length) : 'None')].filter(Boolean), 'facts wide');
     if (B.length) page.append(h('ul', 'where', B.map((x) => h('li', '', h('b', '', x.type === 'CSS' ? 'CSS ' : 'JS '), anchor(x.short, x.url)))));
   }
 
-  const shop = [F.map && fact('Map', F.map), F.review && fact('Google review link', anchor(FixListChecks.shortUrl(F.review), F.review)), ...F.profiles.map((x) => fact(x.name, anchor(FixListChecks.shortUrl(x.url), x.url))), F.area.length && fact('Area served', F.area.join('; '))].filter(Boolean);
+  const shop = [F.map && fact('Map', F.map), F.review && fact('Google review link', anchor(RankuvaChecks.shortUrl(F.review), F.review)), ...F.profiles.map((x) => fact(x.name, anchor(RankuvaChecks.shortUrl(x.url), x.url))), F.area.length && fact('Area served', F.area.join('; '))].filter(Boolean);
   if (shop.length) { head('Profiles and map'); facts(shop, 'facts wide'); }
 
   head('Technical tags');
@@ -83,7 +83,7 @@ function addDetails(page, r, host, fact) {
   const id = new URLSearchParams(location.search).get('id');
   const r = id && (await chrome.storage.session.get(id))[id];
   const page = document.getElementById('page');
-  if (!r) { page.append(h('h1', '', 'This report has expired'), h('p', 'meta', 'Open FixList on the page and create the report again.')); document.querySelector('.bar').remove(); return; }
+  if (!r) { page.append(h('h1', '', 'This report has expired'), h('p', 'meta', 'Open Rankuva on the page and create the report again.')); document.querySelector('.bar').remove(); return; }
   const host = new URL(r.url).hostname.replace(/^www\./, '');
   document.title = (r.full ? 'Full SEO report ' : 'SEO report ') + host;
   const b = r.brand;
@@ -100,7 +100,7 @@ function addDetails(page, r, host, fact) {
   if (r.note) page.append(h('p', 'note', r.note));
   const n = h('b', r.score >= 80 ? 'pass' : r.score >= 50 ? 'warn' : 'fail', String(r.score), h('small', '', 'out of 100'));
   page.append(h('section', 'score', n, h('div', '', h('strong', !r.index.ok ? 'fail' : r.index.other ? 'warn' : 'pass', !r.index.ok ? 'Google cannot index this page' : r.index.other ? 'Google may index another page instead' : 'Nothing blocks Google from indexing this page'), h('p', '', r.index.ok && r.index.other ? 'The canonical tag points to a different address.' : r.index.reason), h('p', 'found', num(count('fail'), 'problem') + ', ' + num(count('warn'), 'warning') + ', ' + count('pass') + ' passed'))));
-  if (!r.top.length) page.append(h('p', 'note', 'This page passed all FixList checks. Content quality, backlinks and rankings are not checked.'));
+  if (!r.top.length) page.append(h('p', 'note', 'This page passed all Rankuva checks. Content quality, backlinks and rankings are not checked.'));
   const chars = (t) => { const k = [...t].length; return ' (' + k + (k === 1 ? ' character)' : ' characters)'); };
   const fact = (k, v) => h('tr', '', h('td', '', k), h('td', '', v));
   page.append(h('h2', '', 'Page details'), h('table', 'facts', h('tbody', '',
@@ -128,10 +128,10 @@ function addDetails(page, r, host, fact) {
     page.append(h('h2', '', 'Where to find the problems'));
     r.evidence.forEach((g) => page.append(h('h3', '', g.title), g.head ? table('sizes', g.head, g.items.map((x) => h('tr', '', h('td', '', anchor(x.text, x.url), x.times > 1 && ' × ' + x.times), x.cells.map((c) => h('td', '', c))))) : h('ul', 'where', g.items.map((x) => {
       return h('li', '', anchor(x.text, x.url), x.times > 1 && ' × ' + x.times, x.note && h('span', 'found', x.note));
-    })), g.more ? h('p', 'found more', 'And ' + g.more + ' more. Open FixList on the page to see them all.') : ''));
+    })), g.more ? h('p', 'found more', 'And ' + g.more + ' more. Open Rankuva on the page to see them all.') : ''));
   }
   if (r.full) addDetails(page, r, host, fact);
-  page.append(h('p', 'fine', 'The score is a guide, not a Google score, and it does not predict rankings.' + (b.credit !== false ? ' Made with FixList.' : '')));
+  page.append(h('p', 'fine', 'The score is a guide, not a Google score, and it does not predict rankings.' + (b.credit !== false ? ' Made with Rankuva.' : '')));
   // Do not wait forever for a slow picture.
   const button = document.getElementById('print');
   button.disabled = true;

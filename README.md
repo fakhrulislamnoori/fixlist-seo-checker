@@ -1,8 +1,8 @@
-# FixList – On-Page SEO Checker
+# Rankuva – On-Page SEO Checker
 
-A free Chrome extension that checks the on-page SEO of any page and tells you what to fix first.
+A free Chrome extension that checks the on-page SEO of any page and tells you what to fix first. It was called FixList until version 1.2.3, and the store shows that name until version 1.3 is out.
 
-**[Install FixList from the Chrome Web Store](https://chromewebstore.google.com/detail/pcmcmojnfpbcghjekicjbaobmmajoooi)**
+**[Install Rankuva from the Chrome Web Store](https://chromewebstore.google.com/detail/pcmcmojnfpbcghjekicjbaobmmajoooi)**
 
 - **Summary:** title, description, canonical, headings and other page details, score, whether anything blocks Google from indexing the page, a button to check it in Google, keyword check and the top 5 fixes
 - **Snippet:** edit the title and description with a live preview and length counter
@@ -18,9 +18,11 @@ A free Chrome extension that checks the on-page SEO of any page and tells you wh
 
 No login, no paid plan, no tracking. Checks run in your browser. See [PRIVACY.md](PRIVACY.md).
 
-![FixList showing the page details](store/screenshot-1.png)
+These pictures are from version 1.2.3.
 
-![FixList showing the top 5 fixes](store/screenshot-2.png)
+![The extension showing the page details](store/screenshot-1.png)
+
+![The extension showing the top 5 fixes](store/screenshot-2.png)
 
 ## Install from this folder (for developers)
 
@@ -29,7 +31,7 @@ Most people should use the [Chrome Web Store](https://chromewebstore.google.com/
 1. Open `chrome://extensions` in Chrome (version 116 or newer).
 2. Turn on **Developer mode**.
 3. Click **Load unpacked** and choose the `extension` folder.
-4. Open a web page and click the FixList icon. Click **Keep open** to move FixList to the side panel.
+4. Open a web page and click the Rankuva icon. Click **Keep open** to move Rankuva to the side panel.
 
 ## Permissions
 

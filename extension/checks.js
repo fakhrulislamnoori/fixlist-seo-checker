@@ -364,7 +364,7 @@
     const mobile = /width\s*=/i.test(d.viewport);
     add('viewport', 'Technical', 'Mobile viewport', 'medium', mobile ? 'pass' : 'fail', mobile ? 'The mobile viewport tag is set.' : 'The mobile viewport tag is missing.', 'Add <meta name="viewport" content="width=device-width, initial-scale=1"> to the head.');
 
-    if (!d.raw) add('js', 'Technical', 'Content without JavaScript', 'medium', 'info', 'FixList could not read the original HTML of this page.');
+    if (!d.raw) add('js', 'Technical', 'Content without JavaScript', 'medium', 'info', 'Rankuva could not read the original HTML of this page.');
     else {
       // Reviews and feeds from other services always need JavaScript, so they do not count here.
       const own = d.ownWords === undefined ? wc : d.ownWords, late = own >= 100 && d.raw.words < own * 0.5;
@@ -484,5 +484,5 @@
   }
 
   const api = { LIMITS, WEAK, norm, countKeyword, placeForm, placeText, pluralForm, pluralText, descriptionFit, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FixListChecks = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RankuvaChecks = api;
 })(typeof self !== 'undefined' ? self : this);

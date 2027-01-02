@@ -211,7 +211,7 @@
     if (!code) return;
     try { const j = JSON.parse(code); addType(j); topLevel(j); } catch (e) { schema.errors.push(String(e.message).slice(0, 160)); }
   });
-  // Plugins often describe one thing in two places with the same @id. Google reads them together, so FixList does too.
+  // Plugins often describe one thing in two places with the same @id. Google reads them together, so Rankuva does too.
   const joined = new Map(), list = [];
   nodes.forEach((o) => {
     const old = o['@id'] && joined.get(o['@id']);
