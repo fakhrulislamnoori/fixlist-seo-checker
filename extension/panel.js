@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const C = RankuvaChecks;
+// "none" in a robots tag means noindex and nofollow, not "no tag".
+const robotsText = (v) => String(v || '').replace(/(preview\s*:\s*)?\bnone\b/gi, (m, preview) => preview ? m : m + ' (means noindex, nofollow)');
 const ICON = { pass: '✓', warn: '!', fail: '✕', info: 'i' };
 const WORD = { pass: 'Passed', warn: 'Warning', fail: 'Problem', info: 'Note' };
 const POPUP = new URLSearchParams(location.search).get('view') === 'popup';
@@ -117,7 +119,7 @@ function renderDetails() {
   const mark = (s, text) => [icon(s), ' ' + text];
   const edit = () => h('button', { type: 'button', class: 'plain', onclick: () => openTab($('t-snippet')) }, 'Edit');
   const canon = st('canonical'), own = canon === 'pass';
-  const robots = [...data.robots, data.xRobots && 'header: ' + data.xRobots].filter(Boolean).join(', ');
+  const robots = robotsText([...data.robots, data.xRobots && 'header: ' + data.xRobots].filter(Boolean).join(', '));
   const count = (n, label, cls) => h('div', {}, h('span', {}, label), h('b', { class: cls || '' }, String(n)));
   const inLevel = (n) => data.headings.filter((x) => x.level === n).length;
   const origin = new URL(data.url).origin;
@@ -271,7 +273,7 @@ const pair = (k, v) => h('li', {}, h('b', {}, k), h('span', { class: 'sub' }, v 
 const google = (text, u) => h('button', { type: 'button', onclick: () => chrome.tabs.create({ url: u + encodeURIComponent(data.url) }) }, text);
 const tagDetails = () => {
   const rt = data.robotsTxt;
-  return [['Canonical', data.canonicals.join(', ')], ['Robots tag', data.robots.join(', ') || 'Not set, so indexing is allowed'], ['X-Robots-Tag header', data.xRobots],
+  return [['Canonical', data.canonicals.join(', ')], ['Robots tag', robotsText(data.robots.join(', ')) || 'Not set, so indexing is allowed'], ['X-Robots-Tag header', robotsText(data.xRobots)],
     ['robots.txt', !rt ? 'Could not be read' : rt.body ? 'Found' : rt.status >= 500 ? 'Server error ' + rt.status : 'Not found, so nothing is blocked'], ['Sitemap', data.sitemaps.join(', ') || 'Not found'],
     ['Page language', data.lang], ['Viewport', data.viewport], ...data.hreflang.map((x) => ['hreflang ' + x.lang, x.href])].map(([k, v]) => [k, v || 'Not set']);
 };
