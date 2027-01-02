@@ -220,13 +220,14 @@
     const file = src.startsWith('data:') ? '' : src.split(/[?#]/)[0].split('/').pop();
     const later = [...img.attributes].filter((x) => x.name.startsWith('data-')).map((x) => x.value.trim().split(/[\s,]+/)[0]).find((v) => /\.(jpe?g|png|webp|avif|gif|svg)([?#]|$)/i.test(v));
     const holder = !!later && abs(later) !== src && (!file || /lazy|load|blank|placeholder|spacer|transparent|pixel|1x1/i.test(file));
+    const empty = !src && !!img.getAttribute('data-src'); // Not loaded yet, and the address has no file type.
     if (holder || !src) src = later ? abs(later) : img.getAttribute('data-src') || '';
     const svg = /\.svg(\?|#|$)/i.test(src) || src.startsWith('data:image/svg');
     return { src: src.slice(0, 600), widget: !!img.closest(WIDGET), alt: img.getAttribute('alt'),
       decorative: ['presentation', 'none'].includes(img.getAttribute('role')) || !!img.closest('[aria-hidden=true]') || !!img.getAttribute('aria-label'),
       // Lazy images load only when they come near the screen, so their size is unknown until then.
       noSize: noSize(img, box),
-      waiting: box.width > 0 && (holder || (img.loading === 'lazy' && !img.complete)),
+      waiting: box.width > 0 && (holder || empty || (img.loading === 'lazy' && !img.complete)),
       w: holder ? 0 : size.w, h: holder ? 0 : size.h, shown: Math.round(box.width),
       broken: !holder && !!(img.getAttribute('src') || img.currentSrc) && !svg && img.complete && img.naturalWidth === 0,
       big: !holder && !svg && box.width > 0 && size.w >= box.width * 3 && size.w - box.width >= 400 };

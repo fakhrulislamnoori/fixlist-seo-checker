@@ -304,3 +304,7 @@ test('shop buttons are not phrases', () => {
   const t = ['Oak night cream Add to cart', 'Oak night cream Add to wishlist Original price was 5', 'Oak night cream Rated 4.00 out of 5 Save 5%'].join('\n'), p = C.topPhrases(t, 2).map((x) => x.phrase);
   assert.deepEqual(p.sort(), ['night cream', 'oak night']);
 });
+test('short forms such as you\u2019ve do not start or end a phrase', () => {
+  const p = C.topPhrases(['Once you\u2019ve hired a contractor', 'Once you\'ve hired a contractor', 'They\u2019re hired contractor'].join('\n'), 2).map((x) => x.phrase);
+  assert.ok(!p.some((x) => /once|youve|theyre/.test(x)), p.join());
+});

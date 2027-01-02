@@ -19,7 +19,7 @@
     return hay.split(' ' + k.replace(/ /g, '  ') + ' ').length - 1;
   }
   const STOP = new Set(('a an the and or but nor so if of to in on at by for from with without into onto over under about as is are was were be been being am do does did has have had can could will would shall should may might must not no yes this that these those there here it its he she they them their his her we us our ours you your yours i my me who whom which what when where why how than then too very also just more most all any each every both some such only own same other out up down off again ' +
-    'im ive youre youll dont cant wont thats lets get ' +
+    'im ive id youre youll youve youd hes shes theyre theyll theyve weve wed theres heres whats isnt arent wasnt werent dont doesnt didnt cant couldnt wont wouldnt shouldnt hasnt havent thats lets get once while during because until although ' +
     'ও এবং বা আর যে এই সেই এ এর এক একটি কি না তা থেকে জন্য হতে হয় হয়ে হবে হয়েছে করে করা করতে করুন সাথে সঙ্গে দিয়ে নিয়ে মধ্যে তার তাদের আপনার আপনি আমাদের কিন্তু যদি').normalize('NFC').split(' '));
   // "2 hours ago" and "৫ মিনিট আগে" are labels, not keywords.
   const AGO = new RegExp('(?<![\\p{L}\\p{N}])(?:(?:a few|\\d+|an?|one) ?(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?) ago|[\\d০-৯]+ ?(?:সেকেন্ড|মিনিট|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ|মাস|বছর) আগে)(?![\\p{L}\\p{M}\\p{N}])'.normalize('NFC'), 'giu');
