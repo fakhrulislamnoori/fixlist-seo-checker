@@ -130,7 +130,7 @@ function renderDetails() {
       row('URL', data.status < 400 ? 'pass' : 'fail', data.status && !data.moved ? 'Status ' + data.status : '', data.url),
       row('Indexed?', '', '', h('div', { class: 'split' }, h('div', {}, h('a', { class: 'btn', href: C.googleCheckUrl(data.url), target: '_blank', rel: 'noopener noreferrer', title: 'Opens a Google search for this page. For a sure answer, use URL Inspection in Search Console.' }, 'Check in Google'), h('p', { class: 'hint' }, 'Look for this exact address in the results.')),
         h('div', { class: 'tech', title: data.tech ? 'Found in the code of the page.' : 'The page shows no platform. It can be custom coded, or the website hides it.' }, h('small', {}, 'Built with'), h('b', {}, data.tech || 'Custom or hidden')))),
-      row('Canonical', '', '', ...mark(canon, own ? 'Points to this page' : data.canonicals.join(', ') || 'Not set')),
+      row('Canonical', '', '', ...mark(canon, own ? 'Points to this page' : result.stale ? 'Not checked until you reload the page' : data.canonicals.join(', ') || 'Not set')),
       row('Robots tag', '', '', ...mark(result.index.ok ? 'pass' : 'fail', robots || 'Not set, so indexing is allowed')),
       row('Language', '', '', ...mark(st('lang'), data.lang || 'Not set'))),
     h('div', { class: 'counts' }, [1, 2, 3, 4, 5, 6].map((n) => count(inLevel(n), 'H' + n, n === 1 ? st('h1') : '')),
@@ -188,7 +188,7 @@ function imageRow(i, big) {
   const noAlt = i.alt === null && !i.decorative, bad = [i.broken && 'Broken', i.big && big !== true && 'Oversized', i.noSize && 'No width and height', i.waiting && 'Not loaded'].filter(Boolean).join(', ');
   return h('li', {}, link(i.src, name),
     h('span', { class: noAlt ? 'alt warn' : 'alt' }, i.alt ? 'Alt: ' + i.alt : i.alt === null ? noAlt ? 'No alt text' : 'No alt text, marked as decoration' : 'Alt is empty'),
-    h('span', { class: 'sub' }, (i.w ? i.w + ' × ' + i.h + ' px' : 'Size unknown') + (i.shown ? ', shown ' + i.shown + ' px wide' : '')),
+    h('span', { class: 'sub' }, (i.w ? i.w + ' × ' + i.h + ' px' : i.shown || i.waiting ? 'Size unknown' : 'Hidden, not loaded') + (i.shown ? ', shown ' + i.shown + ' px wide' : '')),
     i.big && h('span', { class: 'sub good' }, 'Better size: about ' + C.goodWidth(i) + ' px wide'),
     bad && h('span', { class: 'sub warn' }, bad));
 }
@@ -311,7 +311,7 @@ function renderSpeed() {
 
 // ---------- Schema ----------
 function renderSchema() {
-  const items = C.schemaReport(data.schema.items), bad = items.filter((x) => x.missing.length), E = data.schema.errors;
+  const items = C.schemaReport(data.schema.items, data.url), bad = items.filter((x) => x.missing.length), E = data.schema.errors;
   const line = (list, st) => h('ul', { class: 'miss' }, list.map((p) => h('li', {}, icon(st), ' ' + p)));
   const show = (x) => fold(h('span', {}, x.types.join(', '), x.missing.length ? level(plural(x.missing.length, 'required field') + ' missing', 'fail') : x.optional.length ? level(plural(x.optional.length, 'optional field') + ' missing', 'info') : x.rule ? level('Complete', 'pass') : ''), x.missing.length > 0,
     x.name && h('p', { class: 'found' }, x.name),
@@ -428,7 +428,7 @@ function evidence() {
     group('Links without text or address', issue('No address', 'No text').map((l) => ({ text: l.text || '(no text)', note: [l.kind === 'empty' ? 'Address: ' + shortUrl(l.href) : shortUrl(l.href), l.hint && 'Find it: ' + l.hint].filter(Boolean).join(', ') }))),
     group('Links with weak text', issue('Weak text').map((l) => ({ text: l.text, note: shortUrl(l.href), url: url(l.href) }))),
     group('Schema errors', data.schema.errors.map((e) => ({ text: e, note: '' }))),
-    group('Schema with missing required fields', C.schemaReport(data.schema.items).filter((x) => x.missing.length).map((x) => ({ text: x.types.join(', ') + (x.name ? ': ' + x.name : ''), note: 'Missing: ' + x.missing.join(', ') })))
+    group('Schema with missing required fields', (result.stale ? [] : C.schemaReport(data.schema.items, data.url)).filter((x) => x.missing.length).map((x) => ({ text: x.types.join(', ') + (x.name ? ': ' + x.name : ''), note: 'Missing: ' + x.missing.join(', ') })))
   ].filter((g) => g.items.length);
 }
 // The end of a file address says most, so cut the start and leave out the version number.
@@ -466,9 +466,9 @@ function details() {
     headings: data.headings.slice(0, 400).map((x) => ({ level: x.level, text: x.text ? cutText(x.text, 160) : '(empty)' })),
     phrases: [C.topPhrases(data.ownText || data.text, 2), C.topPhrases(data.ownText || data.text, 3)],
     widgetImages: data.images.filter((i) => i.widget).length,
-    images: once(data.images.filter((i) => !i.widget).map((i) => ({ name: imageName(i.src), url: isWeb(i.src) ? i.src : '', alt: i.alt ? cutText(i.alt, 125) + (i.alt.length > 125 ? ' (' + i.alt.length + ' characters)' : '') : i.alt === null && !i.decorative ? 'No alt text' : 'Empty (decoration)', noAlt: i.alt === null && !i.decorative, size: i.w ? i.w + ' × ' + i.h : i.waiting ? 'Not loaded' : 'Unknown' })), (x) => x.url + '|' + x.alt, 300),
+    images: once(data.images.filter((i) => !i.widget).map((i) => ({ name: imageName(i.src), url: isWeb(i.src) ? i.src : '', alt: i.alt ? cutText(i.alt, 125) + (i.alt.length > 125 ? ' (' + i.alt.length + ' characters)' : '') : i.alt === null && !i.decorative ? 'No alt text' : 'Empty (decoration)', noAlt: i.alt === null && !i.decorative, size: i.w ? i.w + ' × ' + i.h : i.waiting ? 'Not loaded' : i.shown ? 'Unknown' : 'Hidden, not loaded' })), (x) => x.url + '|' + x.alt, 300),
     links: { inside: byAddress(inText, 200, true), outside: byAddress(web('external'), 200), menu: web('internal').length - inText.length, nofollow: L.filter((l) => l.nofollow && ['internal', 'external'].includes(l.kind)).length },
-    schema: C.schemaReport(data.schema.items).slice(0, 40).map((x) => {
+    schema: C.schemaReport(data.schema.items, data.url).slice(0, 40).map((x) => {
       let fields;
       try { fields = Object.entries(JSON.parse(x.json)).filter(([k]) => x.props.includes(k)).map(([k, v]) => { const t = C.schemaValue(v); return [k, t.length > 420 ? t.slice(0, 420) + '…' : t]; }); } catch { fields = [['Fields', x.props.join(', ')]]; }
       return { types: x.types.join(', '), name: x.name, rule: !!x.rule, missing: x.missing, optional: x.optional, note: x.note, fields };
@@ -487,9 +487,9 @@ async function openReport(full) {
   const old = Object.keys(await chrome.storage.session.get(null)).filter((k) => k.startsWith('report_')).sort().slice(0, -4);
   await chrome.storage.session.remove(old);
   await chrome.storage.session.set({ [id]: { brand, client: $('r-client').value.trim(), note: $('r-note').value.trim(), keyword: $('keyword').value.trim(), date: Date.now(),
-    url: data.url, moved: data.moved, title: data.title, description: data.description, newTitle: $('new-title').value.trim(), newDescription: $('new-desc').value.trim(),
+    url: data.url, moved: data.moved, stale: result.stale, title: data.title, description: data.description, newTitle: $('new-title').value.trim(), newDescription: $('new-desc').value.trim(),
     facts: { levels: [1, 2, 3, 4, 5, 6].map((n) => data.headings.filter((x) => x.level === n).length), words: data.wordCount, images: data.images.length, internal: data.links.filter((l) => l.kind === 'internal').length, external: data.links.filter((l) => l.kind === 'external').length },
-    local: result.local && result.local.isLocal ? { rows: result.local.rows.map((x) => ({ label: x.label, value: x.value, where: x.where, as: x.as })), spots: result.local.spots } : null,
+    local: result.local && result.local.isLocal && !result.stale ? { rows: result.local.rows.map((x) => ({ label: x.label, value: x.value, where: x.where, as: x.as })), spots: result.local.spots } : null,
     noSpeed: !data.speed || data.speed.hidden ? 'Not measured, because the page opened in a background tab. Reload the page while you look at it, then scan again.' : data.moved ? 'Not measured, because this site changed pages without reloading. Reload the page, then scan again.' : '',
     speed: data.speed && !data.speed.hidden && !data.moved ? METRICS.map(([k, name]) => ({ name, value: speedText(k, data.speed[k]), status: C.speedStatus(k, data.speed[k]) })).filter((x, i, all) => all.some((y) => y.status !== 'info')) : [],
     evidence: evidence(), full: full ? details() : null, more: result.more, score: result.score, checks: result.checks, top: result.top, topTitle: result.topTitle, index: result.index } });

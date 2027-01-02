@@ -20,21 +20,23 @@
   }
   const STOP = new Set(('a an the and or but nor so if of to in on at by for from with without into onto over under about as is are was were be been being am do does did has have had can could will would shall should may might must not no yes this that these those there here it its he she they them their his her we us our ours you your yours i my me who whom which what when where why how than then too very also just more most all any each every both some such only own same other out up down off again ' +
     'im ive youre youll dont cant wont thats lets get ' +
-    'ও এবং বা আর যে এই সেই এ এর এক একটি কি না তা থেকে জন্য হতে হয় হয়ে হবে হয়েছে করে করা করতে করুন সাথে সঙ্গে দিয়ে নিয়ে মধ্যে তার তাদের আপনার আপনি আমাদের কিন্তু যদি').split(' '));
+    'ও এবং বা আর যে এই সেই এ এর এক একটি কি না তা থেকে জন্য হতে হয় হয়ে হবে হয়েছে করে করা করতে করুন সাথে সঙ্গে দিয়ে নিয়ে মধ্যে তার তাদের আপনার আপনি আমাদের কিন্তু যদি').normalize('NFC').split(' '));
   // The most used phrases of a set number of words. A phrase cannot start or end with a filler word.
   function topPhrases(text, size, max = 10) {
     if (CJK.test(text)) return [];
-    const map = new Map();
-    text.split(/[\n.!?।;:,()[\]{}|/•·"“”–—]+|\s-\s/).forEach((part) => {
+    const map = new Map(), shown = new Map();
+    // Some letters, such as the Bangla "য়", can be typed in two ways. They count as the same letter.
+    text.normalize('NFC').split(/[\n.!?।;:,()[\]{}|/•·"“”–—]+|\s-\s/).forEach((part) => {
       const w = part.toLowerCase().replace(/[‘’']/g, '').split(/\s+/).map((x) => x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')).filter(Boolean);
       for (let i = 0; i + size <= w.length; i++) {
         const p = w.slice(i, i + size);
         if (STOP.has(p[0]) || STOP.has(p[size - 1]) || p.every((x) => !/\p{L}/u.test(x))) continue;
-        const k = p.join(' ');
+        const k = p.join(' ').replace(/[\u200b-\u200d]/g, '');
+        if (!shown.has(k)) shown.set(k, p.join(' '));
         map.set(k, (map.get(k) || 0) + 1);
       }
     });
-    return [...map].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, max).map(([phrase, count]) => ({ phrase, count }));
+    return [...map].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, max).map(([k, count]) => ({ phrase: shown.get(k), count }));
   }
   // Page text can start with = or +, which a spreadsheet would run as a formula. The quote mark stops that.
   function toCsv(rows) {
@@ -138,9 +140,13 @@
     return 'https://www.google.com/search?q=' + encodeURIComponent('site:' + x.host + x.pathname + tidyUrl(u).query);
   }
 
+  // Some sites change pages without reloading. When the canonical does not match either, the tags still belong to the page before.
+  const RELOAD = 'Reload the page, then scan again.';
+  const oldTags = (d) => !!d.moved && !(d.canonicals.length === 1 && tidyUrl(d.canonicals[0]).base === tidyUrl(d.url).base);
+
   function indexing(d) {
     if (d.status >= 400) return { ok: false, reason: 'The page returns error code ' + d.status + '.', fix: 'Make the page load normally (code 200), or redirect it to a page that works.' };
-    if (hasNoindex(d.robots)) return { ok: false, reason: 'A robots tag on the page says "noindex".', fix: 'If this page should appear in Google, remove "noindex" from the robots meta tag. In WordPress, check your SEO plugin and Settings > Reading.' };
+    if (hasNoindex(d.robots) && !(oldTags(d) && d.raw && !hasNoindex(d.raw.robots))) return { ok: false, reason: 'A robots tag on the page says "noindex".', fix: 'If this page should appear in Google, remove "noindex" from the robots meta tag. In WordPress, check your SEO plugin and Settings > Reading.' };
     if (d.raw && hasNoindex(d.raw.robots)) return { ok: false, reason: 'The original HTML has a "noindex" tag that JavaScript removes later.', fix: 'Remove "noindex" from the original HTML. Google may stop before it runs the JavaScript.' };
     if (headerNoindex(d.xRobots)) return { ok: false, reason: 'The server sends an X-Robots-Tag header with "noindex".', fix: 'Ask your developer or host to remove the X-Robots-Tag "noindex" header for this page.' };
     if (d.robotsTxt && d.robotsTxt.body) {
@@ -175,6 +181,7 @@
   const SCROLL = 'Scroll to the bottom of the page, then click Scan again.';
   const allPassed = (checks) => {
     const big = checks.find((c) => c.id === 'big');
+    if (checks.some((c) => c.found.includes(RELOAD))) return 'No problems were found, but some tags were not checked. Content quality, backlinks and rankings are not checked.';
     return (big && big.status === 'info' ? 'No problems were found, but ' + big.found : 'This page passed all Rankuva checks.') + ' Content quality, backlinks and rankings are not checked.';
   };
   const goodWidth = (i) => Math.ceil(i.shown * 2 / 10) * 10;
@@ -232,13 +239,15 @@
   };
   const SAME = { NewsArticle: 'Article', BlogPosting: 'Article', TechArticle: 'Article', MobileApplication: 'SoftwareApplication', WebApplication: 'SoftwareApplication', ProductGroup: '', Corporation: 'Organization', NGO: 'Organization', EducationalOrganization: 'Organization' };
   const ruleFor = (types) => types.some(isBusiness) ? 'LocalBusiness' : types.map((t) => t in SAME ? SAME[t] : t).find((t) => RULES[t]) || '';
-  function schemaReport(items) {
+  function schemaReport(items, url) {
+    let home = true;
+    try { home = !url || new URL(url).pathname === '/'; } catch { /* treat as home */ }
     return (items || []).map((x) => {
-      const rule = ruleFor(x.types), [need, nice] = RULES[rule] || [[], []];
+      const rule = ruleFor(x.types), inner = rule === 'WebSite' && !home, [need, nice] = (!inner && RULES[rule]) || [[], []];
       const lacks = (l) => l.filter((p) => !p.split('|').some((k) => x.props.includes(k))).map((p) => p.split('|').slice(0, 3).join(' or '));
       const missing = lacks(need), optional = lacks(nice);
       const own = (rule === 'LocalBusiness' || rule === 'Organization') && ['aggregateRating', 'review'].some((k) => x.props.includes(k));
-      return { ...x, rule, missing, optional, status: missing.length ? 'fail' : rule ? 'pass' : 'info', note: own ? 'Google does not show stars for reviews that a business publishes about itself.' : '' };
+      return { ...x, rule, missing, optional, status: missing.length ? 'fail' : rule ? 'pass' : 'info', note: own ? 'Google does not show stars for reviews that a business publishes about itself.' : inner ? 'Google reads the site name from the home page only, so nothing is required here.' : '' };
     }).sort((a, b) => b.missing.length - a.missing.length || !!b.rule - !!a.rule);
   }
 
@@ -295,7 +304,7 @@
     const places = typed.length ? typed : auto;
     const h1 = d.headings.filter((x) => x.level === 1).map((x) => x.text).join(' | ');
     const spots = places.length ? [['Title', d.title], ['H1', h1], ['Description', d.description]].map(([name, text]) => ({ name, found: findPlace(text, places) })) : [];
-    return { isLocal: L.business || (!!(L.address.schema || L.address.found) && !!(L.phone.schema || phones.length)), rows, agree, places, typed: typed.length > 0, spots, phones };
+    return { isLocal: L.business || (!L.news && (/[\p{L}\p{M}]{3}/u.test(L.address.schema) || !!L.address.found) && !!(L.phone.schema || phones.length)), rows, agree, places, typed: typed.length > 0, spots, phones };
   }
 
   // ---------- Page speed ----------
@@ -351,7 +360,7 @@
       else add('canonical', 'Technical', 'Canonical', 'high', 'pass', 'It points to this page.');
     }
 
-    idx.other = canon.length === 1 && tidyUrl(canon[0]).base !== me.base;
+    idx.other = !oldTags(d) && canon.length === 1 && tidyUrl(canon[0]).base !== me.base;
 
     const wc = d.wordCount;
     add('words', 'Content', 'Word count', 'medium', wc < LIMITS.wordsFail ? 'fail' : wc < LIMITS.wordsWarn ? 'warn' : 'pass', n(wc, 'word') + ' in the main content.',
@@ -395,10 +404,10 @@
     const ext = d.links.filter((l) => l.kind === 'external').length;
     add('external', 'Links', 'External links', 'low', ext ? 'pass' : 'warn', ext ? n(ext, 'external link') + ' on the page.' : 'The page has no external links.', 'Link to one trusted source, such as an official website, where it helps the reader.');
 
-    const s = d.schema, gaps = schemaReport(s.items).filter((x) => x.missing.length);
+    const s = d.schema, gaps = schemaReport(s.items, d.url).filter((x) => x.missing.length);
     if (s.errors.length) add('schema', 'Technical', 'Schema', 'low', 'fail', n(s.errors.length, 'schema block') + ' has a code error.', 'Correct the code and test it with the Rich Results Test. Search engines skip schema they cannot read.');
     else if (gaps.length) add('schema', 'Technical', 'Schema', 'low', 'warn', gaps.slice(0, 3).map((x) => x.rule + ' has no ' + x.missing.join(' and no ')).join('. ') + '.', 'Add the missing required fields, so Google can use this schema. The Schema tab lists them.');
-    else if (s.types.length) add('schema', 'Technical', 'Schema', 'low', 'pass', (schemaReport(s.items).some((x) => x.rule) ? 'No required fields are missing. ' : '') + 'Found: ' + s.types.slice(0, 30).join(', ') + (s.types.length > 30 ? ' and ' + (s.types.length - 30) + ' more' : '') + '.');
+    else if (s.types.length) add('schema', 'Technical', 'Schema', 'low', 'pass', (schemaReport(s.items, d.url).some((x) => x.rule) ? 'No required fields are missing. ' : '') + 'Found: ' + s.types.slice(0, 30).join(', ') + (s.types.length > 30 ? ' and ' + (s.types.length - 30) + ' more' : '') + '.');
     else add('schema', 'Technical', 'Schema', 'low', 'info', 'No schema was found. It is optional, but it can help you get rich results.');
 
     const miss = ['title', 'description', 'image'].filter((k) => !d.social['og:' + k]);
@@ -425,7 +434,7 @@
 
     // Local business. These checks only run when the page looks like it belongs to one.
     const local = localReport(d, place);
-    if (local && local.isLocal) {
+    if (local && local.isLocal && !oldTags(d)) {
       const L = d.local;
       add('local-schema', 'Local', 'Local business schema', 'low', L.business ? 'pass' : L.article ? 'info' : 'warn', L.business ? 'Found: ' + (L.type || 'LocalBusiness') + '.' : 'No LocalBusiness schema was found.' + (L.article ? ' It matters more on the homepage and service pages.' : ''), 'Add LocalBusiness schema, or a closer type such as GeneralContractor, with the name, address and phone.');
       add('local-phone', 'Local', 'Clickable phone number', 'low', L.phone.links.length ? 'pass' : 'warn', L.phone.links.length ? 'People can tap the phone number to call.' : local.phones.length ? 'The phone number is on the page, but people cannot tap it.' : 'No phone number was found on the page.', 'Link the phone number with a tel: address, so mobile visitors can call with one tap.');
@@ -477,6 +486,9 @@
       add('kw-count', 'Keyword', 'Keyword use', 'medium', !count || heavy ? 'warn' : 'pass', 'Used ' + n(count, 'time') + ' in the main content' + (heavy ? ', which looks like too much.' : '.') + (count > exact ? exact ? ' ' + (count - exact) + ' of them with the other form of the place name.' : ' Always with the other form of the place name.' : '') + (near ? ' The singular or plural form is there ' + n(near, 'time') + '.' : ''), heavy ? 'Replace some of them with other words that mean the same.' : 'Use "' + kw + '" a few times where it fits naturally.');
     }
 
+    const stale = oldTags(d);
+    if (stale) out.filter((c) => ['desc', 'canonical', 'schema', 'social', 'hreflang', 'kw-desc'].includes(c.id)).forEach((c) => Object.assign(c, { status: 'info', found: 'Not checked, because the site changed pages without reloading. ' + RELOAD, fix: '' }));
+
     const scored = out.filter((c) => c.status in VALUE);
     let score = Math.round(scored.reduce((a, c) => a + c.weight * VALUE[c.status], 0) / scored.reduce((a, c) => a + c.weight, 0) * 100);
     if (!idx.ok) score = Math.min(score, 30);
@@ -486,9 +498,9 @@
     const serious = (c) => c.level === 'critical' || c.level === 'high' || (c.level === 'medium' && c.status === 'fail');
     const top = fixes.slice(0, 5), more = fixes.slice(5);
     const topTitle = !top.length ? 'Nothing to fix' : top.some(serious) ? 'Fix these first' : 'Small improvements';
-    return { score, checks: out, top, more, topTitle, index: idx, local };
+    return { score, checks: out, top, more, topTitle, index: idx, local, stale };
   }
 
-  const api = { LIMITS, WEAK, norm, countKeyword, placeForm, placeText, pluralForm, pluralText, descriptionFit, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, SCROLL, allPassed, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
+  const api = { LIMITS, WEAK, norm, countKeyword, placeForm, placeText, pluralForm, pluralText, descriptionFit, topPhrases, toCsv, matchKeyword, robotsAllows, headerNoindex, googleCheckUrl, linkIssue, linkHelp, SCROLL, RELOAD, allPassed, goodWidth, shareImage, schemaValue, shortUrl, schemaReport, findPlace, localReport, speedStatus, runChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RankuvaChecks = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -266,3 +266,23 @@ test('image sizes that could not be checked give a note, not a pass', () => {
   assert.equal(big([large]).found, '1 image at least 3 times wider than shown.');
   assert.match(C.allPassed([big([ok, wait])]), /^No problems were found, but 1 image had not loaded/); assert.match(C.allPassed([big([ok])]), /passed all/);
 });
+test('tags from the previous page are notes, not problems', () => {
+  const old = { ...base(), moved: true, canonicals: ['https://example.com/'], description: 'short', schema: { types: [], errors: ['x'] }, social: {} }, r = C.runChecks(old, 'kitchen remodeling');
+  for (const id of ['canonical', 'desc', 'schema', 'social', 'kw-desc']) assert.equal(r.checks.find((c) => c.id === id).status, 'info', id);
+  assert.equal(r.stale, true); assert.equal(r.index.other, false); assert.equal(C.runChecks(old, '').top.length, 0); assert.match(C.allPassed(r.checks), /some tags were not checked/);
+  assert.equal(C.runChecks({ ...old, robots: ['noindex'] }, '').index.ok, true); assert.equal(C.runChecks({ ...old, robots: ['noindex'], raw: { words: 600, robots: ['noindex'] } }, '').index.ok, false);
+  // Some sites update all tags. Then the canonical matches, and everything is checked as usual.
+  assert.equal(C.runChecks({ ...base(), moved: true }, '').stale, false); assert.equal(status({ ...base(), moved: true, description: '' }, 'desc'), 'fail');
+  assert.equal(C.runChecks({ ...old, moved: false }, '').index.other, true);
+});
+test('a news site or an address with only a postcode is not a local business', () => {
+  const org = (x) => C.runChecks({ ...base(), local: local({ business: false, organization: true, ...x }) }, '').local.isLocal;
+  const addr = (schema) => ({ ...local().address, schema, found: '', match: false });
+  assert.equal(org({}), true); assert.equal(org({ news: true }), false); assert.equal(org({ address: addr('1215') }), false); assert.equal(org({ address: addr('ঢাকা 1215') }), true);
+});
+test('a Bangla phrase typed in two ways counts once, and WebSite needs a name only on the home page', () => {
+  const a = '\u0987\u09b8\u09b0\u09be\u09df\u09c7\u09b2\u09c7\u09b0 \u0996\u09ac\u09b0', b = a.replace('\u09df', '\u09af\u09bc'), r = C.topPhrases([a, a, b].join('\n'), 2);
+  assert.equal(r.length, 1); assert.equal(r[0].count, 3);
+  const site = [{ types: ['WebSite'], name: '', props: ['url'], json: '{}' }];
+  assert.equal(C.schemaReport(site, 'https://example.com/')[0].missing.length, 1); assert.equal(C.schemaReport(site, 'https://example.com/blog/post/')[0].missing.length, 0);
+});

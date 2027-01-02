@@ -158,7 +158,7 @@
   const links = [...document.querySelectorAll('a[href]')].filter((a) => a.namespaceURI === 'http://www.w3.org/1999/xhtml' && real(a)).map((a) => {
     const raw = a.getAttribute('href').trim();
     const href = abs(raw);
-    const label = own(a) || clean(a.getAttribute('aria-label')) || clean([...a.querySelectorAll('img[alt]')].map((i) => i.alt).join(' ')) ||
+    const label = own(a) || clean(a.getAttribute('aria-label')) || clean([...new Set([...a.querySelectorAll('img[alt]')].map((i) => clean(i.alt)))].join(' ')) ||
       clean([...a.querySelectorAll('svg title')].map((t) => t.textContent).join(' ')) || clean(a.title) ||
       (a.getAttribute('aria-labelledby') ? 'labelled' : '');
     let kind = 'other';
@@ -304,7 +304,7 @@
   const shortName = name.split(/\s+[-\u2013\u2014|:\u00b7]\s+|\s*\|\s*|:\s+/)[0].trim();
   const mainName = shortName !== name && shortName.length >= 6 && !onPage(name) && onPage(shortName) ? shortName : '';
   const local = {
-    business: !!biz, organization: !!org, type: biz ? typesOf(biz).filter((t) => t !== 'Organization')[0] || '' : '',
+    business: !!biz, news: all.some((o) => typesOf(o).some((t) => /^(NewsMediaOrganization|Newspaper)$/.test(t))), organization: !!org, type: biz ? typesOf(biz).filter((t) => t !== 'Organization')[0] || '' : '',
     name: { schema: name, page: onPage(name), main: mainName, site: onPage(metas(document, 'og:site_name')[0]) ? clean(metas(document, 'og:site_name')[0]) : '' },
     phone: { schema: str(who.telephone) || str(contact.telephone), links: tels.slice(0, 20), page: typed.slice(0, 20) },
     email: { schema: str(who.email).replace(/^mailto:/i, '') || str(contact.email), page: unique([...hrefs.filter((x) => /^mailto:/i.test(x)).map((x) => { try { return decodeURIComponent(x.slice(7).split('?')[0]); } catch { return ''; } }), ...(pageText.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi) || [])].map((x) => x.toLowerCase())).slice(0, 10) },
