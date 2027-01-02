@@ -341,7 +341,7 @@ function renderLocal() {
   if (R.spots.length) box.push(h('h2', {}, 'Location in the main places'), h('p', { class: 'fine' }, 'Looking for: ' + R.places.slice(0, 6).join(', ') + (R.places.length > 6 ? ' and ' + (R.places.length - 6) + ' more' : '') + '. Short forms such as NYC and TX count too.'), h('dl', { class: 'facts' }, R.spots.map((x) => row(x.name, h('span', {}, icon(x.found ? 'pass' : 'warn'), x.found ? ' ' + x.found : ' No location')))));
   if (checks.length) box.push(h('h2', {}, 'Local checks'), h('div', {}, checks.map(item)));
   box.push(h('h2', {}, 'Business details'), h('dl', { class: 'facts' },
-    R.rows.map((x) => row(x.label, x.value || h('span', { class: 'info' }, 'Not found'), x.value ? both(x.where) : '', x.id === 'address' && !x.value ? h('p', { class: 'hint' }, 'This is fine if you work at the customer\'s place and hide your address.') : '')),
+    R.rows.map((x) => row(x.label, x.value || h('span', { class: 'info' }, 'Not found'), x.value ? both(x.where) : '', x.as ? h('p', { class: 'hint' }, 'The page says "' + x.as + '".') : x.id === 'address' && !x.value ? h('p', { class: 'hint' }, 'This is fine if you work at the customer\'s place and hide your address.') : '')),
     row('Schema type', L.business ? L.type || 'LocalBusiness' : L.organization ? 'Organization only' : 'Not found'),
     L.area.length ? row('Area served', L.area.join(', ')) : ''));
   box.push(h('h2', {}, 'Google Maps and profiles'), h('dl', { class: 'facts' },
@@ -489,7 +489,7 @@ async function openReport(full) {
   await chrome.storage.session.set({ [id]: { brand, client: $('r-client').value.trim(), note: $('r-note').value.trim(), keyword: $('keyword').value.trim(), date: Date.now(),
     url: data.url, moved: data.moved, title: data.title, description: data.description, newTitle: $('new-title').value.trim(), newDescription: $('new-desc').value.trim(),
     facts: { levels: [1, 2, 3, 4, 5, 6].map((n) => data.headings.filter((x) => x.level === n).length), words: data.wordCount, images: data.images.length, internal: data.links.filter((l) => l.kind === 'internal').length, external: data.links.filter((l) => l.kind === 'external').length },
-    local: result.local && result.local.isLocal ? { rows: result.local.rows.map((x) => ({ label: x.label, value: x.value, where: x.where })), spots: result.local.spots } : null,
+    local: result.local && result.local.isLocal ? { rows: result.local.rows.map((x) => ({ label: x.label, value: x.value, where: x.where, as: x.as })), spots: result.local.spots } : null,
     noSpeed: !data.speed || data.speed.hidden ? 'Not measured, because the page opened in a background tab. Reload the page while you look at it, then scan again.' : data.moved ? 'Not measured, because this site changed pages without reloading. Reload the page, then scan again.' : '',
     speed: data.speed && !data.speed.hidden && !data.moved ? METRICS.map(([k, name]) => ({ name, value: speedText(k, data.speed[k]), status: C.speedStatus(k, data.speed[k]) })).filter((x, i, all) => all.some((y) => y.status !== 'info')) : [],
     evidence: evidence(), full: full ? details() : null, more: result.more, score: result.score, checks: result.checks, top: result.top, topTitle: result.topTitle, index: result.index } });

@@ -278,7 +278,7 @@
     const where = (onPage, inSchema) => onPage && inSchema ? 'both' : onPage ? 'page' : inSchema ? 'schema' : '';
     const agree = L.phone.schema && phones.length ? phones.some((p) => samePhone(p, L.phone.schema)) : null;
     const rows = [
-      { id: 'name', label: 'Name', value: L.name.schema || L.name.site || '', where: where(page.name || (!L.name.schema && L.name.site), L.name.schema) },
+      { id: 'name', label: 'Name', value: L.name.schema || L.name.site || '', where: where(page.name || L.name.main || (!L.name.schema && L.name.site), L.name.schema), as: L.name.main || '' },
       { id: 'phone', label: 'Phone', value: L.phone.schema || page.phone, where: where(page.phone && !(L.phone.schema && agree === false), L.phone.schema), clickable: L.phone.links.length > 0 },
       { id: 'address', label: 'Address', value: L.address.schema || L.address.found, where: where(page.address, L.address.schema) },
       { id: 'email', label: 'Email', value: L.email.schema || page.email, where: where(page.email, L.email.schema) },

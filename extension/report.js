@@ -115,7 +115,7 @@ function addDetails(page, r, host, fact) {
   if (r.local) {
     const on = { both: 'on the page and in the schema', page: 'on the page only', schema: 'in the schema only' };
     page.append(h('h2', '', 'Local business details'), h('table', 'facts', h('tbody', '',
-      r.local.rows.map((x) => fact(x.label, x.value ? h('span', '', x.value, h('span', 'found', ' (' + on[x.where] + ')')) : 'Not found')),
+      r.local.rows.map((x) => fact(x.label, x.value ? h('span', '', x.value, h('span', 'found', ' (' + (x.as ? 'in the schema, the page says "' + x.as + '"' : on[x.where]) + ')')) : 'Not found')),
       r.local.spots.length ? fact('Location', r.local.spots.map((x) => x.name + ': ' + (x.found || 'missing')).join('    ')) : '')));
   }
   if (r.noSpeed) page.append(h('h2', '', 'Page speed'), h('p', 'found small', r.noSpeed));

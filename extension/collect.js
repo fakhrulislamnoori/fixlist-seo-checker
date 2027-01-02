@@ -14,11 +14,20 @@
   const BLOCK = 'p,div,li,h1,h2,h3,h4,h5,h6,td,th,dt,dd,section,article,main,header,blockquote,figcaption,button,label,pre,address,summary,body';
   const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
   // Lazy loading plugins keep a copy of the image code in a noscript tag. Visitors never see it, so it is not text.
+  // Texts that the page shows as separate blocks get a space between them.
   const own = (el) => {
-    if (!el.querySelector('noscript,script,style,template')) return clean(el.textContent);
-    const copy = el.cloneNode(true);
-    copy.querySelectorAll('noscript,script,style,template').forEach((x) => x.remove());
-    return clean(copy.textContent);
+    if (!el.firstElementChild) return clean(el.textContent);
+    let out = '', last = null;
+    const walker = document.createTreeWalker(el, 5, { acceptNode: (n) => n.nodeType === 3 ? 1 : n.matches('noscript,script,style,template') ? 2 : n.localName === 'br' ? 1 : 3 });
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.nodeType === 1) { out += ' '; continue; }
+      let box = n.parentElement;
+      while (box !== el && /^(inline|contents|none)/.test(getComputedStyle(box).display)) box = box.parentElement;
+      if (last && box !== last) out += ' ';
+      last = box;
+      out += n.data;
+    }
+    return clean(out);
   };
   // Some plugins write "&amp;" in schema names.
   const decodeOnce = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&#(\d{2,6});/g, (all, n) => +n < 1114112 ? String.fromCodePoint(+n) : all);
@@ -173,8 +182,22 @@
     if (/absolute|fixed/.test(css.position) || !/^auto$/.test(css.aspectRatio || 'auto')) return false;
     try { return img.computedStyleMap().get('height').toString() === 'auto'; } catch { return false; }
   };
+  // For images with a srcset, Chrome gives the size after scaling. The srcset says how wide the file really is.
+  const fileSize = (img) => {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !img.currentSrc) return { w, h };
+    const sets = [...(img.parentElement && img.parentElement.localName === 'picture' ? img.parentElement.querySelectorAll('source[srcset]') : []), img].map((x) => x.getAttribute('srcset') || '');
+    for (const set of sets) {
+      for (const [, url, size, unit] of set.matchAll(/([^\s,]\S*)\s+([\d.]+)([wx])\s*(?=,|$)/g)) {
+        if (!(+size > 0) || abs(url) !== img.currentSrc) continue;
+        const scale = unit === 'w' ? +size / w : +size;
+        return { w: Math.round(w * scale), h: Math.round(h * scale) };
+      }
+    }
+    return { w, h };
+  };
   const images = [...document.querySelectorAll('img')].filter(real).map((img) => {
-    const box = img.getBoundingClientRect();
+    const box = img.getBoundingClientRect(), size = fileSize(img);
     let src = img.currentSrc || img.src || '';
     // Some sites show a placeholder first and keep the real address in a data attribute.
     const file = src.startsWith('data:') ? '' : src.split(/[?#]/)[0].split('/').pop();
@@ -187,9 +210,9 @@
       // Lazy images load only when they come near the screen, so their size is unknown until then.
       noSize: noSize(img, box),
       waiting: box.width > 0 && (holder || (img.loading === 'lazy' && !img.complete)),
-      w: holder ? 0 : img.naturalWidth, h: holder ? 0 : img.naturalHeight, shown: Math.round(box.width),
+      w: holder ? 0 : size.w, h: holder ? 0 : size.h, shown: Math.round(box.width),
       broken: !holder && !!(img.getAttribute('src') || img.currentSrc) && !svg && img.complete && img.naturalWidth === 0,
-      big: !holder && !svg && box.width > 0 && img.naturalWidth >= box.width * 3 && img.naturalWidth - box.width >= 400 };
+      big: !holder && !svg && box.width > 0 && size.w >= box.width * 3 && size.w - box.width >= 400 };
   }).filter((i) => i.src && !(i.w === 1 && i.h === 1));
 
   const schema = { types: [], errors: [], items: [] };
@@ -277,9 +300,12 @@
   const hoursLines = pageLines.split('\n').filter((l) => l.length <= 110 && !/\b(reply|respond|response|within|contact you|get back|days? a week ago)\b/i.test(l)).join('\n');
   const hoursPage = hoursLines.match(/[^\n]*(?:\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\bdaily\b|\bevery ?day\b|\bopen\b)[^\n]*\n?[^\n]{0,40}?\d{1,2}(?::\d{2})? ?(?:a\.?m\.?|p\.?m\.?)?\s?(?:-|–|—|to)\s?\d{1,2}(?::\d{2})? ?(?:a\.?m|p\.?m)?[^\n]*/i) || hoursLines.match(/[^\n]*\b(?:24\/7|24 hours)\b[^\n]*/i);
   const name = str(who.name);
+  // "Example Contractor - Kitchens in Austin" counts when the page says "Example Contractor".
+  const shortName = name.split(/\s+[-\u2013\u2014|:\u00b7]\s+|\s*\|\s*|:\s+/)[0].trim();
+  const mainName = shortName !== name && shortName.length >= 6 && !onPage(name) && onPage(shortName) ? shortName : '';
   const local = {
     business: !!biz, organization: !!org, type: biz ? typesOf(biz).filter((t) => t !== 'Organization')[0] || '' : '',
-    name: { schema: name, page: onPage(name), site: onPage(metas(document, 'og:site_name')[0]) ? clean(metas(document, 'og:site_name')[0]) : '' },
+    name: { schema: name, page: onPage(name), main: mainName, site: onPage(metas(document, 'og:site_name')[0]) ? clean(metas(document, 'og:site_name')[0]) : '' },
     phone: { schema: str(who.telephone) || str(contact.telephone), links: tels.slice(0, 20), page: typed.slice(0, 20) },
     email: { schema: str(who.email).replace(/^mailto:/i, '') || str(contact.email), page: unique([...hrefs.filter((x) => /^mailto:/i.test(x)).map((x) => { try { return decodeURIComponent(x.slice(7).split('?')[0]); } catch { return ''; } }), ...(pageText.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi) || [])].map((x) => x.toLowerCase())).slice(0, 10) },
     address: { schema: typeof addr === 'string' ? clean(addr) : [parts.street, parts.city, [parts.region, parts.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '), ...parts, found: clean((street && street[0]) || tag || '').slice(0, 200), match: parts.street ? onPage(parts.street) : typeof addr === 'string' && onPage(addr) },

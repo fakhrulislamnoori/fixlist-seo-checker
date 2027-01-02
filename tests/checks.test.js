@@ -255,3 +255,7 @@ test('reviews from another service do not count as missing text', () => {
   assert.equal(status({ ...base(), wordCount: 2400, ownWords: 500, raw: { ...base().raw, words: 416, robots: [] } }, 'js'), 'pass');
   assert.equal(status({ ...base(), wordCount: 2400, ownWords: 2300, raw: { ...base().raw, words: 416, robots: [] } }, 'js'), 'warn');
 });
+test('the main part of a business name counts as on the page', () => {
+  const name = (x) => C.runChecks({ ...base(), local: local({ name: { schema: 'Example Contractor - Kitchens in Austin', page: false, ...x } }) }, '').local.rows[0];
+  assert.equal(name({}).where, 'schema'); assert.equal(name({ main: 'Example Contractor' }).where, 'both'); assert.equal(name({ main: 'Example Contractor' }).as, 'Example Contractor');
+});
