@@ -23,12 +23,14 @@
     'ও এবং বা আর যে এই সেই এ এর এক একটি কি না তা থেকে জন্য হতে হয় হয়ে হবে হয়েছে করে করা করতে করুন সাথে সঙ্গে দিয়ে নিয়ে মধ্যে তার তাদের আপনার আপনি আমাদের কিন্তু যদি').normalize('NFC').split(' '));
   // "2 hours ago" and "৫ মিনিট আগে" are labels, not keywords.
   const AGO = new RegExp('(?<![\\p{L}\\p{N}])(?:(?:a few|\\d+|an?|one) ?(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?) ago|[\\d০-৯]+ ?(?:সেকেন্ড|মিনিট|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ|মাস|বছর) আগে)(?![\\p{L}\\p{M}\\p{N}])'.normalize('NFC'), 'giu');
+  // Buttons and labels of shops and blogs.
+  const LABEL = new RegExp('(?<![\\p{L}\\p{N}])(?:add to (?:cart|wishlist|compare|basket|bag)|view cart|quick view|(?:buy|shop|order) now|(?:read|learn) more|(?:view|see) (?:all|more)(?: results?)?|original price was|current price is|rated [\\d.]+ out of 5|save \\d+ ?%|আরও পড়ুন|আরো পড়ুন)(?![\\p{L}\\p{M}\\p{N}])'.normalize('NFC'), 'giu');
   // The most used phrases of a set number of words. A phrase cannot start or end with a filler word.
   function topPhrases(text, size, max = 10) {
     if (CJK.test(text)) return [];
     const map = new Map(), shown = new Map();
     // Some letters, such as the Bangla "য়", can be typed in two ways. They count as the same letter.
-    text.normalize('NFC').replace(AGO, '\n').split(/[\n.!?।;:,()[\]{}|/•·"“”–—]+|\s-\s/).forEach((part) => {
+    text.normalize('NFC').replace(AGO, '\n').replace(LABEL, '\n').split(/[\n.!?।;:,()[\]{}|/•·"“”–—]+|\s-\s/).forEach((part) => {
       const w = part.toLowerCase().replace(/[‘’']/g, '').split(/\s+/).map((x) => x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')).filter(Boolean);
       for (let i = 0; i + size <= w.length; i++) {
         const p = w.slice(i, i + size);
@@ -143,8 +145,9 @@
   }
 
   // Some sites change pages without reloading. When the canonical does not match either, the tags still belong to the page before.
+  const plain = (u) => tidyUrl(u).base.replace(/^https?:\/\/(www\.)?/i, '');
   const RELOAD = 'Reload the page, then scan again.';
-  const oldTags = (d) => !!d.moved && !(d.canonicals.length === 1 && tidyUrl(d.canonicals[0]).base === tidyUrl(d.url).base);
+  const oldTags = (d) => !!d.moved && !(d.canonicals.length === 1 && plain(d.canonicals[0]) === plain(d.url));
 
   function indexing(d) {
     if (d.status >= 400) return { ok: false, reason: 'The page returns error code ' + d.status + '.', fix: 'Make the page load normally (code 200), or redirect it to a page that works.' };
@@ -360,12 +363,16 @@
     else if (canon.length > 1) add('canonical', 'Technical', 'Canonical', 'high', 'fail', 'There are ' + canon.length + ' different canonical tags.', 'Keep one canonical tag. Google may ignore all of them when they disagree.');
     else {
       const c = tidyUrl(canon[0]);
-      if (c.base !== me.base) add('canonical', 'Technical', 'Canonical', 'high', 'fail', 'The canonical points to another page: ' + canon[0], 'If this page should rank, change the canonical to ' + me.base + me.query + '. If the other page is the main version, leave it.');
+      // The exact address of this page, with its slash at the end.
+      let own = me.base + me.query, from = {}, to = {};
+      try { to = new URL(d.url); from = new URL(canon[0]); own = to.origin + to.pathname + me.query; } catch { /* keep the short form */ }
+      if (c.base !== me.base && plain(canon[0]) === plain(d.url)) add('canonical', 'Technical', 'Canonical', 'high', 'warn', from.protocol !== to.protocol ? 'The canonical uses ' + from.protocol.slice(0, -1) + ', but this page uses ' + to.protocol.slice(0, -1) + ': ' + canon[0] : 'The canonical is the same page ' + (/^www\./.test(from.hostname) ? 'with' : 'without') + ' "www": ' + canon[0], 'Change the canonical to ' + own + '. SEO plugins often take it from the website address in the settings of the website.');
+      else if (c.base !== me.base) add('canonical', 'Technical', 'Canonical', 'high', 'fail', 'The canonical points to another page: ' + canon[0], 'If this page should rank, change the canonical to ' + own + '. If the other page is the main version, leave it.');
       else if (c.query !== me.query) add('canonical', 'Technical', 'Canonical', 'high', 'warn', 'The canonical has different URL parameters: ' + canon[0], 'This is fine for filter, search or tracking addresses. If this exact page should rank, point the canonical to it.');
       else add('canonical', 'Technical', 'Canonical', 'high', 'pass', 'It points to this page.');
     }
 
-    idx.other = !oldTags(d) && canon.length === 1 && tidyUrl(canon[0]).base !== me.base;
+    idx.other = !oldTags(d) && canon.length === 1 && plain(canon[0]) !== plain(d.url);
 
     const wc = d.wordCount;
     add('words', 'Content', 'Word count', 'medium', wc < LIMITS.wordsFail ? 'fail' : wc < LIMITS.wordsWarn ? 'warn' : 'pass', n(wc, 'word') + ' in the main content.',

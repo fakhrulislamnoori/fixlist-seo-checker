@@ -293,3 +293,14 @@ test('time labels are not phrases, and a schema name with wrong capitals gets a 
   const note = (type) => C.schemaReport([{ types: [type], name: 'a', props: ['name', 'url'], json: '{}' }])[0].note;
   assert.equal(note('Website'), 'Check the spelling: the correct name is WebSite.'); assert.equal(note('WebSite'), ''); assert.equal(note('Thing'), '');
 });
+test('a canonical with http or www is the same page, and the advice has the exact address', () => {
+  const r = (canonical) => C.runChecks({ ...base(), canonicals: [canonical] }, ''), c = (x) => x.checks.find((y) => y.id === 'canonical');
+  const http = r('http://example.com/kitchen-remodeling/');
+  assert.equal(c(http).status, 'warn'); assert.match(c(http).found, /^The canonical uses http, but this page uses https/); assert.match(c(http).fix, /https:\/\/example\.com\/kitchen-remodeling\/\. /); assert.equal(http.index.other, false);
+  assert.match(c(r('https://www.example.com/kitchen-remodeling/')).found, /with "www"/);
+  const other = r('https://example.com/bath/'); assert.equal(c(other).status, 'fail'); assert.match(c(other).fix, /kitchen-remodeling\/\. If/); assert.equal(other.index.other, true);
+});
+test('shop buttons are not phrases', () => {
+  const t = ['Oak night cream Add to cart', 'Oak night cream Add to wishlist Original price was 5', 'Oak night cream Rated 4.00 out of 5 Save 5%'].join('\n'), p = C.topPhrases(t, 2).map((x) => x.phrase);
+  assert.deepEqual(p.sort(), ['night cream', 'oak night']);
+});

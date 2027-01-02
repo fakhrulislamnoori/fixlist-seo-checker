@@ -448,10 +448,11 @@ function details() {
     return { total: list.length, items: all.slice(0, max), more: Math.max(0, all.length - max) };
   };
   // One row for each address, with all the texts that link to it. Internal links do not need the domain.
+  const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   const byAddress = (list, max, own) => {
     const map = new Map();
     list.forEach((l) => {
-      const k = l.href.split('#')[0] || l.href, x = map.get(k) || { texts: [], url: isWeb(k) ? k : '', short: own ? C.shortUrl(k, 200).replace(/^[^/]+(?=\/)/, '') : C.shortUrl(k), nofollow: true, times: 0 };
+      const k = l.href.split('#')[0] || l.href, x = map.get(k) || { texts: [], url: isWeb(k) ? k : '', short: own && hostOf(k) === hostOf(data.url) ? C.shortUrl(k, 200).replace(/^[^/]+(?=\/)/, '') : C.shortUrl(k), nofollow: true, times: 0 };
       const t = cutText(l.text, 70) || '(no text)';
       if (!x.texts.includes(t)) x.texts.push(t);
       if (!l.nofollow) x.nofollow = false;

@@ -11,6 +11,9 @@
     '.ti-with-tooltip,.ti-verified-tooltip,.ti-read-more,[id^=describedby_item]';
   // For the whole-page count, only code, slider copies and the admin bar are left out.
   const CODE = COPY + ',#wpadminbar,script,style,noscript,template,svg,iframe,object';
+  // Some themes do not use the nav, aside and footer tags, so their menus are found by common class names.
+  const MENU = '[class*="menu-item-type-"],.navbar,.nav-menu,.widget_nav_menu,.widget_categories,#sidebar,.sidebar,.widget-area,#footer,.site-footer,.footer';
+  const inMenu = (el) => { const m = el.closest(MENU); return !!m && !m.querySelector('h1'); };
   const BLOCK = 'p,div,li,h1,h2,h3,h4,h5,h6,td,th,dt,dd,section,article,main,header,blockquote,figcaption,button,label,pre,address,summary,body';
   const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
   // Lazy loading plugins keep a copy of the image code in a noscript tag. Visitors never see it, so it is not text.
@@ -23,7 +26,9 @@
       if (n.nodeType === 1) { out += ' '; continue; }
       let box = n.parentElement;
       while (box !== el && /^(inline|contents|none)/.test(getComputedStyle(box).display)) box = box.parentElement;
-      if (last && box !== last) out += ' ';
+      // "Shop" and a badge "Visit Our Shop" are two texts, but the parts of "WordPress" in two colors are one word.
+      const two = /\p{L}{3}$/u.test(out) && (/inline-(block|flex)/.test(getComputedStyle(n.parentElement).display) ? /^\p{L}{3}/u.test(n.data) : n.parentElement !== el && /\p{Ll}$/u.test(out) && /^\p{Lu}\S*\s+\S/u.test(n.data));
+      if (last && (box !== last || two)) out += ' ';
       last = box;
       out += n.data;
     }
@@ -48,6 +53,7 @@
     const walker = doc.createTreeWalker(root, 5, { acceptNode(n) {
       if (n.nodeType === 3) return 1;
       if (n.matches(skip)) return 2;
+      if (skip !== CODE && n.matches(MENU) && !n.querySelector('h1')) return 2;
       if (skip === SKIP && n.localName === 'header' && !n.closest('main,article')) return n.querySelector('h1') ? 3 : 2;
       return n.localName === 'br' ? 1 : 3;
     } });
@@ -66,7 +72,18 @@
     // Some pages have one <main> inside another by mistake. Then the outer one is the real one.
     const outer = [...mains].filter((m) => !m.parentElement.closest('main,[role=main]'));
     const pick = outer.length === 1 ? outer[0] : (!mains.length && articles.length === 1 ? articles[0] : null);
-    return pick && wordsOf(textOf(pick)).length >= 50 ? pick : doc.body;
+    if (pick && wordsOf(textOf(pick)).length >= 50) return pick;
+    // Themes without these tags: the article is the one box with a common name that has most of the text.
+    const NAMES = '.entry-content,.post-content,.article-content,[itemprop=articleBody]';
+    const boxes = [...doc.querySelectorAll(NAMES)].filter((x) => !x.parentElement.closest(NAMES));
+    if (boxes.length !== 1) return doc.body;
+    const size = wordsOf(textOf(boxes[0])).length;
+    if (size < 150 || size < wordsOf(textOf(doc.body)).length * 0.4) return doc.body;
+    // Take the H1 too, when it is in the same column.
+    const h1 = doc.querySelector('h1');
+    let box = boxes[0];
+    while (h1 && !box.contains(h1) && box !== doc.body) box = box.parentElement;
+    return box === doc.body || box.querySelector(MENU) ? boxes[0] : box;
   }
   function metas(doc, name) {
     return [...doc.querySelectorAll('meta[name],meta[property]')]
@@ -152,7 +169,7 @@
   const bare = (h) => h.replace(/^www\./, '');
   const here = bare(location.hostname);
   // Many sites use links without an address as buttons, such as a menu icon, "Go to top" or a language flag.
-  const BUTTON = /menu|toggle|scroll|top\b|close|open|slide|prev|next|tab\b|tabs|accordion|collapse|dropdown|popup|modal|share|print|lang|translat|flag|cart|search|filter|cookie|consent|more-desc|load-more|show-more|nav-link|gallery|lightbox|zoom|enlarge|expand|wishlist|compare|quick-?view|review|stock/i;
+  const BUTTON = /menu|toggle|scroll|like|vote|thumb|bookmark|top\b|close|open|slide|prev|next|tab\b|tabs|accordion|collapse|dropdown|popup|modal|share|print|lang|translat|flag|cart|search|filter|cookie|consent|more-desc|load-more|show-more|nav-link|gallery|lightbox|zoom|enlarge|expand|wishlist|compare|quick-?view|review|stock/i;
   const isButton = (a) => /^\s*javascript:/i.test(a.getAttribute('href')) || a.matches('[role=button],[role=tab],[role=menuitem],[onclick],[aria-expanded],[aria-controls],[aria-haspopup],[data-toggle],[data-bs-toggle]') ||
     BUTTON.test(a.id + ' ' + (a.getAttribute('class') || '')) || !root.contains(a) || !!a.closest('nav,footer,[role=navigation]') || !!(a.closest('header') && !a.closest('main,article'));
   const links = [...document.querySelectorAll('a[href]')].filter((a) => a.namespaceURI === 'http://www.w3.org/1999/xhtml' && real(a)).map((a) => {
@@ -166,13 +183,13 @@
     else if (/^https?:/i.test(href)) {
       const host = bare(new URL(href).hostname);
       kind = host === here || host.endsWith('.' + here) || here.endsWith('.' + host) ? 'internal' : 'external';
-      if (kind === 'internal' && raw.startsWith('#')) kind = 'jump';
+      if (kind === 'internal' && raw.startsWith('#')) kind = !label && isButton(a) ? 'button' : 'jump';
     }
     const rel = (a.getAttribute('rel') || '').toLowerCase();
     // Helps people find a link that has no text or no address.
     const hint = kind === 'empty' || kind === 'button' || !label ? (a.id ? '#' + a.id : [...a.classList].slice(0, 2).map((c) => '.' + c).join('')) || clean(a.title) : '';
     return { href: kind === 'empty' || kind === 'button' ? raw || '(empty)' : href || raw, hint, text: label.slice(0, 160), kind, widget: !!a.closest(WIDGET), nofollow: /\b(nofollow|ugc|sponsored)\b/.test(rel),
-      content: !!root && root.contains(a) && !a.closest('nav,footer,aside,[role=navigation]') && !(a.closest('header') && !a.closest('main,article')) };
+      content: !!root && root.contains(a) && !inMenu(a) && !a.closest('nav,footer,aside,[role=navigation]') && !(a.closest('header') && !a.closest('main,article')) };
   });
 
   // An image without a size can push the text down while it loads. A size set in CSS is fine too.
