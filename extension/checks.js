@@ -21,12 +21,14 @@
   const STOP = new Set(('a an the and or but nor so if of to in on at by for from with without into onto over under about as is are was were be been being am do does did has have had can could will would shall should may might must not no yes this that these those there here it its he she they them their his her we us our ours you your yours i my me who whom which what when where why how than then too very also just more most all any each every both some such only own same other out up down off again ' +
     'im ive youre youll dont cant wont thats lets get ' +
     'ও এবং বা আর যে এই সেই এ এর এক একটি কি না তা থেকে জন্য হতে হয় হয়ে হবে হয়েছে করে করা করতে করুন সাথে সঙ্গে দিয়ে নিয়ে মধ্যে তার তাদের আপনার আপনি আমাদের কিন্তু যদি').normalize('NFC').split(' '));
+  // "2 hours ago" and "৫ মিনিট আগে" are labels, not keywords.
+  const AGO = new RegExp('(?<![\\p{L}\\p{N}])(?:(?:a few|\\d+|an?|one) ?(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?) ago|[\\d০-৯]+ ?(?:সেকেন্ড|মিনিট|ঘণ্টা|ঘন্টা|দিন|সপ্তাহ|মাস|বছর) আগে)(?![\\p{L}\\p{M}\\p{N}])'.normalize('NFC'), 'giu');
   // The most used phrases of a set number of words. A phrase cannot start or end with a filler word.
   function topPhrases(text, size, max = 10) {
     if (CJK.test(text)) return [];
     const map = new Map(), shown = new Map();
     // Some letters, such as the Bangla "য়", can be typed in two ways. They count as the same letter.
-    text.normalize('NFC').split(/[\n.!?।;:,()[\]{}|/•·"“”–—]+|\s-\s/).forEach((part) => {
+    text.normalize('NFC').replace(AGO, '\n').split(/[\n.!?।;:,()[\]{}|/•·"“”–—]+|\s-\s/).forEach((part) => {
       const w = part.toLowerCase().replace(/[‘’']/g, '').split(/\s+/).map((x) => x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '')).filter(Boolean);
       for (let i = 0; i + size <= w.length; i++) {
         const p = w.slice(i, i + size);
@@ -238,6 +240,9 @@
     ProfilePage: [['mainEntity'], ['dateCreated', 'dateModified']]
   };
   const SAME = { NewsArticle: 'Article', BlogPosting: 'Article', TechArticle: 'Article', MobileApplication: 'SoftwareApplication', WebApplication: 'SoftwareApplication', ProductGroup: '', Corporation: 'Organization', NGO: 'Organization', EducationalOrganization: 'Organization' };
+  // Schema names must have the right capital letters.
+  const NAMES = [...Object.keys(RULES), ...Object.keys(SAME), ...'WebPage AboutPage ContactPage CollectionPage Person Service Offer AggregateRating Question Answer ImageObject PostalAddress ContactPoint HowTo GeneralContractor RoofingContractor HVACBusiness HousePainter HomeAndConstructionBusiness Plumber Electrician Locksmith MovingCompany ProfessionalService Restaurant Dentist Store'.split(' ')];
+  const misspelled = (types) => types.map((t) => !NAMES.includes(t) && NAMES.find((x) => x.toLowerCase() === t.toLowerCase())).find(Boolean) || '';
   const ruleFor = (types) => types.some(isBusiness) ? 'LocalBusiness' : types.map((t) => t in SAME ? SAME[t] : t).find((t) => RULES[t]) || '';
   function schemaReport(items, url) {
     let home = true;
@@ -247,7 +252,7 @@
       const lacks = (l) => l.filter((p) => !p.split('|').some((k) => x.props.includes(k))).map((p) => p.split('|').slice(0, 3).join(' or '));
       const missing = lacks(need), optional = lacks(nice);
       const own = (rule === 'LocalBusiness' || rule === 'Organization') && ['aggregateRating', 'review'].some((k) => x.props.includes(k));
-      return { ...x, rule, missing, optional, status: missing.length ? 'fail' : rule ? 'pass' : 'info', note: own ? 'Google does not show stars for reviews that a business publishes about itself.' : inner ? 'Google reads the site name from the home page only, so nothing is required here.' : '' };
+      return { ...x, rule, missing, optional, status: missing.length ? 'fail' : rule ? 'pass' : 'info', note: misspelled(x.types) ? 'Check the spelling: the correct name is ' + misspelled(x.types) + '.' : own ? 'Google does not show stars for reviews that a business publishes about itself.' : inner ? 'Google reads the site name from the home page only, so nothing is required here.' : '' };
     }).sort((a, b) => b.missing.length - a.missing.length || !!b.rule - !!a.rule);
   }
 

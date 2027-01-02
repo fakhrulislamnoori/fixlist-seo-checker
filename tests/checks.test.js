@@ -286,3 +286,10 @@ test('a Bangla phrase typed in two ways counts once, and WebSite needs a name on
   const site = [{ types: ['WebSite'], name: '', props: ['url'], json: '{}' }];
   assert.equal(C.schemaReport(site, 'https://example.com/')[0].missing.length, 1); assert.equal(C.schemaReport(site, 'https://example.com/blog/post/')[0].missing.length, 0);
 });
+test('time labels are not phrases, and a schema name with wrong capitals gets a note', () => {
+  const t = ['Kitchen remodeling cost 2 hours ago', 'Kitchen remodeling cost 3 days ago', 'পদ্মা সেতু ২ ঘণ্টা আগে', 'পদ্মা সেতু ৫ মিনিট আগে', 'পদ্মা সেতু ১০ ঘণ্টা আগে'].join('\n');
+  const p = C.topPhrases(t, 2).map((x) => x.phrase);
+  assert.ok(p.includes('kitchen remodeling') && p.includes('পদ্মা সেতু')); assert.ok(!p.some((x) => /ago|আগে|ঘণ্টা/.test(x)), p.join());
+  const note = (type) => C.schemaReport([{ types: [type], name: 'a', props: ['name', 'url'], json: '{}' }])[0].note;
+  assert.equal(note('Website'), 'Check the spelling: the correct name is WebSite.'); assert.equal(note('WebSite'), ''); assert.equal(note('Thing'), '');
+});
